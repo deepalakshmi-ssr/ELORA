@@ -18,6 +18,7 @@ import {
   Circle,
   Menu,
   X,
+  Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -78,26 +79,30 @@ export default function Home() {
     );
   };
 
+  const deleteTask = (id: number) => {
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+  };
+
   const addTask = () => {
-  setShowTaskInput(true);
-};
+    setShowTaskInput(true);
+  };
 
-const saveTask = () => {
-  if (!newTaskName.trim()) return;
+  const saveTask = () => {
+    if (!newTaskName.trim()) return;
 
-  setTasks((prev) => [
-    ...prev,
-    {
-      id: Date.now(),
-      title: newTaskName.trim(),
-      time: "Anytime",
-      done: false,
-    },
-  ]);
+    setTasks((prev) => [
+      ...prev,
+      {
+        id: Date.now(),
+        title: newTaskName.trim(),
+        time: "Anytime",
+        done: false,
+      },
+    ]);
 
-  setNewTaskName("");
-  setShowTaskInput(false);
-};
+    setNewTaskName("");
+    setShowTaskInput(false);
+  };
 
   return (
     <div className="min-h-screen bg-[#f7f6f2] text-[#282b27]">
@@ -336,81 +341,94 @@ const saveTask = () => {
               </div>
 
               <div className="mt-7 space-y-3">
-  {tasks.map((task) => (
-    <button
-      key={task.id}
-      onClick={() => toggleTask(task.id)}
-      className="flex w-full items-center gap-4 rounded-2xl border border-[#f0efe9] p-4 text-left transition hover:bg-[#fafaf7]"
-    >
-      {task.done ? (
-        <CheckCircle2
-          size={21}
-          className="shrink-0 text-[#8c9b82]"
-        />
-      ) : (
-        <Circle
-          size={21}
-          className="shrink-0 text-[#c5c7be]"
-        />
-      )}
+                {tasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-3 rounded-2xl border border-[#f0efe9] p-4 transition hover:bg-[#fafaf7]"
+                  >
+                    <button
+                      onClick={() => toggleTask(task.id)}
+                      className="flex min-w-0 flex-1 items-center gap-4 text-left"
+                    >
+                      {task.done ? (
+                        <CheckCircle2
+                          size={21}
+                          className="shrink-0 text-[#8c9b82]"
+                        />
+                      ) : (
+                        <Circle
+                          size={21}
+                          className="shrink-0 text-[#c5c7be]"
+                        />
+                      )}
 
-      <div className="min-w-0 flex-1">
-        <p
-          className={`text-sm ${
-            task.done
-              ? "text-[#92958d] line-through"
-              : "text-[#282b27]"
-          }`}
-        >
-          {task.title}
-        </p>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-sm ${
+                            task.done
+                              ? "text-[#92958d] line-through"
+                              : "text-[#282b27]"
+                          }`}
+                        >
+                          {task.title}
+                        </p>
 
-        <p className="mt-1 text-xs text-[#92958d]">
-          {task.time}
-        </p>
-      </div>
-    </button>
-  ))}
+                        <p className="mt-1 text-xs text-[#92958d]">
+                          {task.time}
+                        </p>
+                      </div>
+                    </button>
 
-  {showTaskInput && (
-    <div className="flex flex-col gap-3 rounded-2xl border border-[#e9e8e1] bg-[#fafaf7] p-4 sm:flex-row">
-      <input
-        type="text"
-        autoFocus
-        placeholder="What would you like to accomplish?"
-        value={newTaskName}
-        onChange={(e) => setNewTaskName(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") saveTask();
-          if (e.key === "Escape") {
-            setShowTaskInput(false);
-            setNewTaskName("");
-          }
-        }}
-        className="min-w-0 flex-1 rounded-xl border border-[#e9e8e1] bg-white px-4 py-3 text-sm outline-none focus:border-[#65765b]"
-      />
+                    <button
+                      onClick={() => deleteTask(task.id)}
+                      className="shrink-0 rounded-xl p-2 text-[#92958d] transition hover:bg-[#f1e8e4] hover:text-[#b45d4d]"
+                      aria-label="Delete task"
+                      title="Delete task"
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ))}
 
-      <div className="flex gap-2">
-        <button
-          onClick={saveTask}
-          className="rounded-xl bg-[#65765b] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#536449]"
-        >
-          Add
-        </button>
+                {showTaskInput && (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-[#e9e8e1] bg-[#fafaf7] p-4 sm:flex-row">
+                    <input
+                      type="text"
+                      autoFocus
+                      placeholder="What would you like to accomplish?"
+                      value={newTaskName}
+                      onChange={(e) => setNewTaskName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") saveTask();
+                        if (e.key === "Escape") {
+                          setShowTaskInput(false);
+                          setNewTaskName("");
+                        }
+                      }}
+                      className="min-w-0 flex-1 rounded-xl border border-[#e9e8e1] bg-white px-4 py-3 text-sm outline-none focus:border-[#65765b]"
+                    />
 
-        <button
-          onClick={() => {
-            setShowTaskInput(false);
-            setNewTaskName("");
-          }}
-          className="rounded-xl border border-[#e9e8e1] px-4 py-3 text-sm text-[#777a72] transition hover:bg-[#efeee8]"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  )}
-</div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={saveTask}
+                        className="rounded-xl bg-[#65765b] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#536449]"
+                      >
+                        Add
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setShowTaskInput(false);
+                          setNewTaskName("");
+                        }}
+                        className="rounded-xl border border-[#e9e8e1] px-4 py-3 text-sm text-[#777a72] transition hover:bg-[#efeee8]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {tasks.length === 0 && (
                 <p className="mt-8 text-center text-sm text-[#92958d]">
