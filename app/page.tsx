@@ -20,6 +20,7 @@ import {
   X,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const navigation = [
@@ -241,20 +242,30 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
           {navigation.map((item, index) => {
             const Icon = item.icon;
 
-            return (
-              <button
-                key={item.name}
-                onClick={() => setMenuOpen(false)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
-                  index === 0
-                    ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
-                    : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
-                }`}
-              >
-                <Icon size={18} strokeWidth={1.7} />
-                {item.name}
-              </button>
-            );
+            return item.name === "My Day" ? (
+  <Link
+    key={item.name}
+    href="/my-day"
+    onClick={() => setMenuOpen(false)}
+    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
+  >
+    <Icon size={18} strokeWidth={1.7} />
+    {item.name}
+  </Link>
+) : (
+  <button
+    key={item.name}
+    onClick={() => setMenuOpen(false)}
+    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
+      index === 0
+        ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
+        : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
+    }`}
+  >
+    <Icon size={18} strokeWidth={1.7} />
+    {item.name}
+  </button>
+);
           })}
         </nav>
 
@@ -329,13 +340,13 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
                 a little care and a space to grow.
               </p>
 
-              <button
-                onClick={addTask}
-                className="mt-7 flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[#65765b] transition hover:bg-[#f2f1eb]"
-              >
-                <Plus size={17} />
-                Plan your day
-              </button>
+              <Link
+  href="/my-day"
+  className="mt-7 flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[#65765b] transition hover:bg-[#f2f1eb]"
+>
+  <Plus size={17} />
+  Plan your day
+</Link>
             </div>
 
             <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border border-white/10 sm:h-80 sm:w-80" />
