@@ -1,74 +1,519 @@
-import { ArrowUpRight, BookOpen, CheckCircle2, Dumbbell, GraduationCap, Heart, Moon, Sparkles } from "lucide-react";
+"use client";
 
-const focusItems = [
-  { icon: CheckCircle2, title: "Daily routine", description: "Plan tasks and build consistency", color: "bg-[#E2EEE7]" },
-  { icon: Heart, title: "Mental growth", description: "Reflect, reset and take care", color: "bg-[#F3E8E2]" },
-  { icon: Dumbbell, title: "Physical growth", description: "Move, hydrate and rest", color: "bg-[#E5EBF5]" },
-  { icon: GraduationCap, title: "Academic & career", description: "Make progress on your future", color: "bg-[#EEE8F5]" },
+import {
+  LayoutDashboard,
+  CalendarDays,
+  Heart,
+  Brain,
+  BookOpen,
+  GraduationCap,
+  BriefcaseBusiness,
+  Smartphone,
+  ChartNoAxesCombined,
+  Settings,
+  Plus,
+  Sun,
+  Leaf,
+  CheckCircle2,
+  Circle,
+  Menu,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+const navigation = [
+  { name: "Your Space", icon: LayoutDashboard },
+  { name: "My Day", icon: CalendarDays },
+  { name: "Body", icon: Heart },
+  { name: "Mind", icon: Brain },
+  { name: "Library", icon: BookOpen },
+  { name: "Academics", icon: GraduationCap },
+  { name: "Career", icon: BriefcaseBusiness },
+  { name: "Digital Balance", icon: Smartphone },
+  { name: "My Journey", icon: ChartNoAxesCombined },
+];
+
+const initialTasks = [
+  { id: 1, title: "Morning stretch & movement", time: "7:00 AM", done: false },
+  { id: 2, title: "Read 10 pages", time: "8:30 AM", done: false },
+  { id: 3, title: "Focus on today's studies", time: "10:00 AM", done: false },
+  { id: 4, title: "Take a mindful break", time: "1:00 PM", done: false },
 ];
 
 export default function Home() {
+  const [tasks, setTasks] = useState(initialTasks);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showTaskInput, setShowTaskInput] = useState(false);
+  const [newTaskName, setNewTaskName] = useState("");
+  const [storageLoaded, setStorageLoaded] = useState(false);
+
+  useEffect(() => {
+    const savedTasks = localStorage.getItem("elora-tasks");
+
+    if (savedTasks) {
+      try {
+        setTasks(JSON.parse(savedTasks));
+      } catch {
+        localStorage.removeItem("elora-tasks");
+      }
+    }
+
+    setStorageLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (storageLoaded) {
+      localStorage.setItem("elora-tasks", JSON.stringify(tasks));
+    }
+  }, [tasks, storageLoaded]);
+
+  const completed = tasks.filter((task) => task.done).length;
+  const progress = tasks.length ? (completed / tasks.length) * 100 : 0;
+
+  const toggleTask = (id: number) => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, done: !task.done } : task
+      )
+    );
+  };
+
+  const addTask = () => {
+  setShowTaskInput(true);
+};
+
+const saveTask = () => {
+  if (!newTaskName.trim()) return;
+
+  setTasks((prev) => [
+    ...prev,
+    {
+      id: Date.now(),
+      title: newTaskName.trim(),
+      time: "Anytime",
+      done: false,
+    },
+  ]);
+
+  setNewTaskName("");
+  setShowTaskInput(false);
+};
+
   return (
-    <main className="min-h-screen px-5 py-8 sm:px-10 lg:px-16">
-      <div className="mx-auto max-w-6xl">
-        <header className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-companion-ink text-white">
-              <Sparkles size={20} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-wide">PERSONAL COMPANION</p>
-              <p className="text-xs text-companion-muted">Your space to grow</p>
-            </div>
-          </div>
-          <button className="rounded-full border border-[#D9E1DC] bg-white px-4 py-2 text-sm text-companion-ink">Profile</button>
-        </header>
+    <div className="min-h-screen bg-[#f7f6f2] text-[#282b27]">
+      {/* Mobile Header */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-[#e9e8e1] bg-[#f7f6f2]/95 px-5 py-4 backdrop-blur lg:hidden">
+        <div>
+          <h1 className="font-display text-2xl tracking-wide">Elora</h1>
+          <p className="text-[10px] tracking-[3px] text-[#92958d]">
+            A SPACE TO BECOME
+          </p>
+        </div>
 
-        <section className="mt-12 overflow-hidden rounded-[2rem] bg-companion-ink p-7 text-white sm:p-10">
-          <div className="max-w-2xl">
-            <p className="text-sm text-[#BBD7CD]">YOUR DAILY SPACE</p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-5xl">A little progress,<br />every single day.</h1>
-            <p className="mt-4 max-w-lg text-sm leading-6 text-[#D2E0DB] sm:text-base">Build routines, care for your mind and body, and keep moving towards the future you want.</p>
-            <button className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#C5E3D5] px-5 py-3 text-sm font-semibold text-[#17352E]">Explore your day <ArrowUpRight size={16}/></button>
-          </div>
-        </section>
+        <button
+          onClick={() => setMenuOpen(!menuOpen)}
+          className="rounded-xl p-2 hover:bg-[#efeee8]"
+          aria-label="Toggle navigation"
+        >
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </header>
 
-        <section className="mt-9">
-          <div className="flex items-end justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-companion-muted">Your foundations</p>
-              <h2 className="mt-2 text-2xl font-semibold">Grow in every area</h2>
-            </div>
-            <span className="hidden text-sm text-companion-muted sm:block">Four areas to begin</span>
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col border-r border-[#e9e8e1] bg-[#f7f6f2] px-6 py-8 transition-transform duration-300 lg:translate-x-0 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="mb-12 hidden lg:block">
+          <h1 className="font-display text-3xl tracking-wide">Elora</h1>
+          <p className="mt-1 text-[10px] tracking-[3px] text-[#92958d]">
+            A SPACE TO BECOME
+          </p>
+        </div>
+
+        <div className="mb-4 text-[10px] font-semibold uppercase tracking-[2px] text-[#92958d]">
+          Your world
+        </div>
+
+        <nav className="flex-1 space-y-1">
+          {navigation.map((item, index) => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                key={item.name}
+                onClick={() => setMenuOpen(false)}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
+                  index === 0
+                    ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
+                    : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
+                }`}
+              >
+                <Icon size={18} strokeWidth={1.7} />
+                {item.name}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-6 border-t border-[#e9e8e1] pt-5">
+          <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-[#777a72] transition hover:bg-[#efeee8]">
+            <Settings size={18} strokeWidth={1.7} />
+            Settings
+          </button>
+
+          <div className="mt-5 rounded-2xl bg-[#e9e8e1] p-4">
+            <Leaf size={20} className="mb-3 text-[#65765b]" />
+            <p className="font-display text-base">Slow growth is growth.</p>
+            <p className="mt-2 text-xs leading-5 text-[#777a72]">
+              You don't have to bloom all at once.
+            </p>
           </div>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {focusItems.map(({ icon: Icon, title, description, color }) => (
-              <div key={title} className="rounded-3xl border border-[#E3E8E3] bg-white p-5 transition hover:-translate-y-0.5">
-                <div className={`grid h-12 w-12 place-items-center rounded-2xl ${color}`}><Icon size={22}/></div>
-                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                <p className="mt-1 text-sm text-companion-muted">{description}</p>
-                <div className="mt-5 flex items-center justify-between border-t border-[#EDF0ED] pt-4 text-sm">
-                  <span className="text-companion-muted">Ready to explore</span><ArrowUpRight size={16} className="text-companion-accent"/>
-                </div>
+        </div>
+      </aside>
+
+      {/* Mobile Sidebar Backdrop */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/20 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+      {/* Main Content */}
+      <main className="min-h-screen lg:ml-[260px]">
+        <div className="mx-auto max-w-[1400px] px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+          {/* Top Bar */}
+          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <p className="text-xs tracking-wide text-[#92958d]">
+                MONDAY, NOVEMBER 30
+              </p>
+
+              <h2 className="mt-2 font-display text-3xl sm:text-4xl">
+                Your space, your pace.
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-full border border-[#e9e8e1] bg-white px-4 py-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e6ebe2] text-[#65765b]">
+                <Sun size={19} />
               </div>
-            ))}
-          </div>
-        </section>
 
-        <section className="mt-8 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-3xl border border-[#E3E8E3] bg-white p-6">
-            <div className="flex items-center gap-3"><BookOpen size={20}/><h3 className="font-semibold">Small daily inspiration</h3></div>
-            <p className="mt-4 text-lg leading-7">“You do not have to be perfect. You only have to keep showing up.”</p>
-            <p className="mt-3 text-sm text-companion-muted">A reminder for today</p>
+              <div>
+                <p className="text-xs font-medium">A new day</p>
+                <p className="text-[11px] text-[#92958d]">
+                  A fresh opportunity
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="rounded-3xl border border-[#E3E8E3] bg-[#E8F0EA] p-6">
-            <div className="flex items-center gap-3"><Moon size={20}/><h3 className="font-semibold">Make space to reset</h3></div>
-            <p className="mt-4 text-sm leading-6 text-[#435D54]">This starter is just the beginning. We’ll build your routines, reminders and progress tools one module at a time.</p>
-          </div>
-        </section>
 
-        <footer className="mt-12 pb-5 text-center text-xs text-companion-muted">A quiet space for everyday growth.</footer>
+          {/* Welcome Banner */}
+          <section className="relative overflow-hidden rounded-[28px] bg-[#65765b] p-7 text-white sm:p-10">
+            <div className="relative z-10 max-w-xl">
+              <p className="text-xs uppercase tracking-[3px] text-white/70">
+                WELCOME TO ELORA
+              </p>
+
+              <h3 className="mt-5 font-display text-3xl leading-tight sm:text-5xl">
+                Become a little
+                <br />
+                more you, every day.
+              </h3>
+
+              <p className="mt-4 max-w-md text-sm leading-7 text-white/80">
+                Your goals don't need perfection. They need a little intention,
+                a little care and a space to grow.
+              </p>
+
+              <button
+                onClick={addTask}
+                className="mt-7 flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[#65765b] transition hover:bg-[#f2f1eb]"
+              >
+                <Plus size={17} />
+                Plan your day
+              </button>
+            </div>
+
+            <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border border-white/10 sm:h-80 sm:w-80" />
+            <div className="pointer-events-none absolute -right-5 -top-8 h-52 w-52 rounded-full border border-white/10 sm:h-64 sm:w-64" />
+            <div className="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-white/5 blur-3xl" />
+          </section>
+
+          {/* Overview Cards */}
+          <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {/* Daily Progress */}
+            <div className="rounded-[24px] border border-[#e9e8e1] bg-white p-6">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Today's progress</p>
+                <ChartNoAxesCombined size={19} className="text-[#8c9b82]" />
+              </div>
+
+              <div className="mt-6 flex items-end justify-between">
+                <div>
+                  <p className="font-display text-4xl">
+                    {completed}
+                    <span className="text-xl text-[#92958d]">
+                      / {tasks.length}
+                    </span>
+                  </p>
+
+                  <p className="mt-2 text-xs text-[#92958d]">
+                    Activities completed
+                  </p>
+                </div>
+
+                <p className="text-sm font-medium text-[#65765b]">
+                  {Math.round(progress)}%
+                </p>
+              </div>
+
+              <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#efeee8]">
+                <div
+                  className="h-full rounded-full bg-[#8c9b82] transition-all duration-500"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Mindful Reminder */}
+            <div className="rounded-[24px] border border-[#e9e8e1] bg-[#eeece4] p-6">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">A thought to keep</p>
+                <Brain size={19} className="text-[#8c9b82]" />
+              </div>
+
+              <p className="mt-6 font-display text-2xl leading-relaxed">
+                "You are allowed to grow at your own pace."
+              </p>
+
+              <p className="mt-3 text-xs text-[#92958d]">
+                Let today be enough.
+              </p>
+            </div>
+
+            {/* Daily Intention */}
+            <div className="rounded-[24px] border border-[#e9e8e1] bg-[#e6ebe2] p-6">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Today's intention</p>
+                <Leaf size={19} className="text-[#65765b]" />
+              </div>
+
+              <p className="mt-6 font-display text-2xl leading-relaxed">
+                Show up for yourself.
+              </p>
+
+              <p className="mt-3 text-xs leading-5 text-[#777a72]">
+                Small steps are still steps forward.
+              </p>
+            </div>
+          </section>
+
+          {/* Tasks and Quick Access */}
+          <section className="mt-10 grid grid-cols-1 gap-6 xl:grid-cols-[1.5fr_1fr]">
+            {/* Tasks */}
+            <div className="rounded-[28px] border border-[#e9e8e1] bg-white p-6 sm:p-8">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs uppercase tracking-[2px] text-[#92958d]">
+                    Your checklist
+                  </p>
+
+                  <h3 className="mt-2 font-display text-2xl">
+                    Today's priorities
+                  </h3>
+                </div>
+
+                <button
+                  onClick={addTask}
+                  className="flex items-center gap-2 rounded-full bg-[#e6ebe2] px-4 py-2.5 text-xs font-medium text-[#65765b] transition hover:bg-[#dce5d5]"
+                >
+                  <Plus size={16} />
+                  Add task
+                </button>
+              </div>
+
+              <div className="mt-7 space-y-3">
+  {tasks.map((task) => (
+    <button
+      key={task.id}
+      onClick={() => toggleTask(task.id)}
+      className="flex w-full items-center gap-4 rounded-2xl border border-[#f0efe9] p-4 text-left transition hover:bg-[#fafaf7]"
+    >
+      {task.done ? (
+        <CheckCircle2
+          size={21}
+          className="shrink-0 text-[#8c9b82]"
+        />
+      ) : (
+        <Circle
+          size={21}
+          className="shrink-0 text-[#c5c7be]"
+        />
+      )}
+
+      <div className="min-w-0 flex-1">
+        <p
+          className={`text-sm ${
+            task.done
+              ? "text-[#92958d] line-through"
+              : "text-[#282b27]"
+          }`}
+        >
+          {task.title}
+        </p>
+
+        <p className="mt-1 text-xs text-[#92958d]">
+          {task.time}
+        </p>
       </div>
-    </main>
+    </button>
+  ))}
+
+  {showTaskInput && (
+    <div className="flex flex-col gap-3 rounded-2xl border border-[#e9e8e1] bg-[#fafaf7] p-4 sm:flex-row">
+      <input
+        type="text"
+        autoFocus
+        placeholder="What would you like to accomplish?"
+        value={newTaskName}
+        onChange={(e) => setNewTaskName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") saveTask();
+          if (e.key === "Escape") {
+            setShowTaskInput(false);
+            setNewTaskName("");
+          }
+        }}
+        className="min-w-0 flex-1 rounded-xl border border-[#e9e8e1] bg-white px-4 py-3 text-sm outline-none focus:border-[#65765b]"
+      />
+
+      <div className="flex gap-2">
+        <button
+          onClick={saveTask}
+          className="rounded-xl bg-[#65765b] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#536449]"
+        >
+          Add
+        </button>
+
+        <button
+          onClick={() => {
+            setShowTaskInput(false);
+            setNewTaskName("");
+          }}
+          className="rounded-xl border border-[#e9e8e1] px-4 py-3 text-sm text-[#777a72] transition hover:bg-[#efeee8]"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  )}
+</div>
+
+              {tasks.length === 0 && (
+                <p className="mt-8 text-center text-sm text-[#92958d]">
+                  Your day is open. Add something you'd like to accomplish.
+                </p>
+              )}
+
+              <div className="mt-6 flex items-center gap-2 text-xs text-[#92958d]">
+                <CheckCircle2 size={15} className="text-[#8c9b82]" />
+                Every small accomplishment counts.
+              </div>
+            </div>
+
+            {/* Quick Access */}
+            <div className="rounded-[28px] border border-[#e9e8e1] bg-white p-6 sm:p-8">
+              <p className="text-xs uppercase tracking-[2px] text-[#92958d]">
+                Explore
+              </p>
+
+              <h3 className="mt-2 font-display text-2xl">
+                Your growth spaces
+              </h3>
+
+              <div className="mt-7 space-y-3">
+                {[
+                  {
+                    name: "Mind & wellbeing",
+                    desc: "Make room for yourself",
+                    icon: Brain,
+                    color: "#eeece4",
+                  },
+                  {
+                    name: "Physical wellness",
+                    desc: "Care for your body",
+                    icon: Heart,
+                    color: "#f1e8e4",
+                  },
+                  {
+                    name: "Reading",
+                    desc: "Grow through knowledge",
+                    icon: BookOpen,
+                    color: "#e6ebe2",
+                  },
+                  {
+                    name: "Academics",
+                    desc: "Make learning intentional",
+                    icon: GraduationCap,
+                    color: "#e9e8f0",
+                  },
+                  {
+                    name: "Career",
+                    desc: "Build towards your future",
+                    icon: BriefcaseBusiness,
+                    color: "#f1ece3",
+                  },
+                  {
+                    name: "Digital balance",
+                    desc: "Be present with your time",
+                    icon: Smartphone,
+                    color: "#e4eceb",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+
+                  return (
+                    <div
+                      key={item.name}
+                      className="flex items-center gap-4 rounded-2xl border border-[#f0efe9] p-4 transition hover:bg-[#fafaf7]"
+                    >
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: item.color }}
+                      >
+                        <Icon size={19} strokeWidth={1.7} />
+                      </div>
+
+                      <div>
+                        <p className="text-sm font-medium">{item.name}</p>
+                        <p className="mt-1 text-xs text-[#92958d]">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* Footer */}
+          <footer className="mt-12 border-t border-[#e9e8e1] py-8 text-center">
+            <p className="font-display text-xl text-[#65765b]">elora</p>
+
+            <p className="mt-2 text-xs text-[#92958d]">
+              A space to become. A journey that is yours.
+            </p>
+
+            <p className="mt-4 text-[10px] tracking-wide text-[#b0b1a9]">
+              MADE FOR YOUR GROWTH
+            </p>
+          </footer>
+        </div>
+      </main>
+    </div>
   );
 }
