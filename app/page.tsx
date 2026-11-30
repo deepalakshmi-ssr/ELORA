@@ -133,6 +133,26 @@ export default function Home() {
 
 const streak = calculateStreak();
 
+const weeklyData = Array.from({ length: 7 }, (_, index) => {
+  const date = new Date();
+  date.setDate(date.getDate() - (6 - index));
+
+  const dateKey = date.toLocaleDateString("en-CA");
+  const dayData = progressHistory[dateKey];
+
+  return {
+    dateKey,
+    day: date.toLocaleDateString("en-US", { weekday: "short" }),
+    date: date.getDate(),
+    completed: dayData?.completed ?? 0,
+    total: dayData?.total ?? 0,
+    isToday: index === 6,
+  };
+});
+
+const activeDays = weeklyData.filter((day) => day.completed > 0).length;
+const weeklyConsistency = Math.round((activeDays / 7) * 100);
+
   useEffect(() => {
   if (!storageLoaded || !historyLoaded) return;
 
@@ -415,6 +435,71 @@ const streak = calculateStreak();
               </p>
             </div>
           </section>
+
+          {/* Weekly Activity */}
+<section className="rounded-3xl border border-[#e9e8e1] bg-white p-6 shadow-sm">
+  <div className="mb-6 flex items-center justify-between">
+    <div>
+      <h2 className="text-lg font-semibold text-[#282b27]">
+        Weekly Activity
+      </h2>
+      <p className="mt-1 text-sm text-[#92958d]">
+        Small steps, consistent growth.
+      </p>
+    </div>
+
+    <div className="rounded-2xl bg-[#e6ebe2] px-4 py-3 text-right">
+      <p className="text-xl font-semibold text-[#65765b]">
+        {weeklyConsistency}%
+      </p>
+      <p className="text-xs text-[#65765b]">Consistency</p>
+    </div>
+  </div>
+
+  <div className="grid grid-cols-7 gap-3">
+    {weeklyData.map((day, index) => {
+      const height =
+        day.total > 0
+          ? Math.max((day.completed / day.total) * 100, 8)
+          : 0;
+
+      return (
+        <div key={day.dateKey} className="flex flex-col items-center">
+          <div className="flex h-36 w-full items-end justify-center rounded-2xl bg-[#f7f6f2] p-2">
+            <div
+              className="w-full rounded-xl bg-[#8c9b82] transition-all duration-500"
+              style={{
+                height: `${height}%`,
+                opacity: day.completed > 0 ? 1 : 0.25,
+              }}
+            />
+          </div>
+
+          <p
+            className={`mt-3 text-xs ${
+              day.isToday
+                ? "font-semibold text-[#65765b]"
+                : "text-[#92958d]"
+            }`}
+          >
+            {day.day}
+          </p>
+
+          <p className="mt-1 text-sm font-medium text-[#282b27]">
+            {day.completed}
+          </p>
+        </div>
+      );
+    })}
+  </div>
+
+  <div className="mt-5 flex items-center gap-2 text-sm text-[#92958d]">
+    <Leaf size={16} className="text-[#8c9b82]" />
+    <p>
+      {activeDays} of 7 days active this week
+    </p>
+  </div>
+</section>
 
           {/* Tasks and Quick Access */}
           <section className="mt-10 grid grid-cols-1 gap-6 xl:grid-cols-[1.5fr_1fr]">
