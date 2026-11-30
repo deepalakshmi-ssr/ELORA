@@ -47,6 +47,10 @@ export default function Home() {
   const [showTaskInput, setShowTaskInput] = useState(false);
   const [newTaskName, setNewTaskName] = useState("");
   const [storageLoaded, setStorageLoaded] = useState(false);
+  const [progressHistory, setProgressHistory] = useState<
+  Record<string, { completed: number; total: number }>
+  >({});
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   useEffect(() => {
     const savedTasks = localStorage.getItem("elora-tasks");
@@ -63,13 +67,85 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+  const savedHistory = localStorage.getItem("elora-progress-history");
+
+  if (savedHistory) {
+    try {
+      setProgressHistory(JSON.parse(savedHistory));
+    } catch {
+      localStorage.removeItem("elora-progress-history");
+    }
+  }
+
+  setHistoryLoaded(true);
+}, []);
+
+  useEffect(() => {
     if (storageLoaded) {
       localStorage.setItem("elora-tasks", JSON.stringify(tasks));
     }
   }, [tasks, storageLoaded]);
 
+  useEffect(() => {
+  if (historyLoaded) {
+    localStorage.setItem(
+      "elora-progress-history",
+      JSON.stringify(progressHistory)
+    );
+  }
+}, [progressHistory, historyLoaded]);
+
   const completed = tasks.filter((task) => task.done).length;
   const progress = tasks.length ? (completed / tasks.length) * 100 : 0;
+
+  const calculateStreak = () => {
+  let streak = 0;
+  const today = new Date();
+  const dateToCheck = new Date(today);
+
+  const todayKey = today.toLocaleDateString("en-CA");
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayKey = yesterday.toLocaleDateString("en-CA");
+
+  // If today has no completed tasks yet, begin checking from yesterday.
+  if (
+    !progressHistory[todayKey] ||
+    progressHistory[todayKey].completed === 0
+  ) {
+    dateToCheck.setDate(dateToCheck.getDate() - 1);
+  }
+
+  while (true) {
+    const dateKey = dateToCheck.toLocaleDateString("en-CA");
+    const dayData = progressHistory[dateKey];
+
+    if (!dayData || dayData.completed === 0) {
+      break;
+    }
+
+    streak++;
+    dateToCheck.setDate(dateToCheck.getDate() - 1);
+  }
+
+  return streak;
+};
+
+const streak = calculateStreak();
+
+  useEffect(() => {
+  if (!storageLoaded || !historyLoaded) return;
+
+  const today = new Date().toLocaleDateString("en-CA");
+
+  setProgressHistory((prev) => ({
+    ...prev,
+    [today]: {
+      completed,
+      total: tasks.length,
+    },
+  }));
+}, [tasks, completed, storageLoaded, historyLoaded]);
 
   const toggleTask = (id: number) => {
     setTasks((prev) =>
@@ -248,7 +324,8 @@ export default function Home() {
           </section>
 
           {/* Overview Cards */}
-          <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+          <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+
             {/* Daily Progress */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-white p-6">
               <div className="flex items-center justify-between">
@@ -282,6 +359,29 @@ export default function Home() {
                 />
               </div>
             </div>
+
+            {/* Growth Streak */}
+<div className="rounded-[24px] border border-[#e9e8e1] bg-[#f1e8e4] p-6">
+  <div className="flex items-center justify-between">
+    <p className="text-sm font-medium">Growth streak</p>
+    <Leaf size={19} className="text-[#65765b]" />
+  </div>
+
+  <div className="mt-6 flex items-end gap-3">
+    <p className="font-display text-4xl">{streak}</p>
+    <p className="mb-1 text-sm text-[#92958d]">
+      {streak === 1 ? "day in a row" : "days in a row"}
+    </p>
+  </div>
+
+  <p className="mt-3 text-xs leading-5 text-[#777a72]">
+    {streak === 0
+      ? "Begin today. Every small step matters."
+      : streak === 1
+      ? "You've started. Keep nurturing the habit."
+      : "Consistency is quietly shaping your growth."}
+  </p>
+</div>
 
             {/* Mindful Reminder */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-[#eeece4] p-6">
