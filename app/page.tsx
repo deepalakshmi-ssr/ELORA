@@ -272,13 +272,14 @@ export default function Home() {
         </div>
 
         <nav className="flex-1 space-y-1">
-          {navigation.map((item, index) => {
+          {navigation.map((item) => {
             const Icon = item.icon;
 
             const destinations: Record<string, string> = {
               "Your Space": "/",
               "My Day": "/my-day",
               Habits: "/habits",
+              Body: "/body",
               Mind: "/mind",
             };
 
@@ -717,7 +718,7 @@ export default function Home() {
                     desc: "Care for your body",
                     icon: Heart,
                     color: "#f1e8e4",
-                    link: "#",
+                    link: "/body",
                   },
                   {
                     name: "Reading",
