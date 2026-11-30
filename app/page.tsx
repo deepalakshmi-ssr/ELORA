@@ -281,6 +281,7 @@ export default function Home() {
               Habits: "/habits",
               Body: "/body",
               Mind: "/mind",
+              Academics: "/academics",
               "Digital Balance": "/screen-time",
             };
 
@@ -733,7 +734,7 @@ export default function Home() {
                     desc: "Make learning intentional",
                     icon: GraduationCap,
                     color: "#e9e8f0",
-                    link: "#",
+                    link: "/academics",
                   },
                   {
                     name: "Career",
