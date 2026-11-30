@@ -35,167 +35,207 @@ const navigation = [
   { name: "My Journey", icon: ChartNoAxesCombined },
 ];
 
-const initialTasks = [
-  { id: 1, title: "Morning stretch & movement", time: "7:00 AM", done: false },
-  { id: 2, title: "Read 10 pages", time: "8:30 AM", done: false },
-  { id: 3, title: "Focus on today's studies", time: "10:00 AM", done: false },
-  { id: 4, title: "Take a mindful break", time: "1:00 PM", done: false },
-];
+type PlannerTask = {
+  id: number;
+  title: string;
+  time: string;
+  done: boolean;
+};
+
+type DailyTasks = Record<string, PlannerTask[]>;
 
 export default function Home() {
-  const [tasks, setTasks] = useState(initialTasks);
+  const [dailyTasks, setDailyTasks] = useState<DailyTasks>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const [showTaskInput, setShowTaskInput] = useState(false);
   const [newTaskName, setNewTaskName] = useState("");
   const [storageLoaded, setStorageLoaded] = useState(false);
+
   const [progressHistory, setProgressHistory] = useState<
-  Record<string, { completed: number; total: number }>
+    Record<string, { completed: number; total: number }>
   >({});
+
   const [historyLoaded, setHistoryLoaded] = useState(false);
 
-  useEffect(() => {
-    const savedTasks = localStorage.getItem("elora-tasks");
+  const getDateKey = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
 
-    if (savedTasks) {
+    return `${year}-${month}-${day}`;
+  };
+
+  const todayKey = getDateKey(new Date());
+  const tasks = dailyTasks[todayKey] ?? [];
+  const completed = tasks.filter((task) => task.done).length;
+  const progress = tasks.length ? (completed / tasks.length) * 100 : 0;
+
+  useEffect(() => {
+    const savedPlanner = localStorage.getItem("elora-daily-planner");
+
+    let loadedTasks: DailyTasks = {};
+
+    if (savedPlanner) {
       try {
-        setTasks(JSON.parse(savedTasks));
+        loadedTasks = JSON.parse(savedPlanner);
       } catch {
-        localStorage.removeItem("elora-tasks");
+        localStorage.removeItem("elora-daily-planner");
       }
     }
 
+    // Migrate legacy dashboard tasks into today's planner
+    if (!loadedTasks[todayKey]) {
+      const legacyTasks = localStorage.getItem("elora-tasks");
+
+      if (legacyTasks) {
+        try {
+          loadedTasks[todayKey] = JSON.parse(legacyTasks);
+        } catch {
+          localStorage.removeItem("elora-tasks");
+        }
+      }
+    }
+
+    setDailyTasks(loadedTasks);
     setStorageLoaded(true);
+  }, [todayKey]);
+
+  useEffect(() => {
+    const savedHistory = localStorage.getItem("elora-progress-history");
+
+    if (savedHistory) {
+      try {
+        setProgressHistory(JSON.parse(savedHistory));
+      } catch {
+        localStorage.removeItem("elora-progress-history");
+      }
+    }
+
+    setHistoryLoaded(true);
   }, []);
 
+  // Save shared daily planner tasks
   useEffect(() => {
-  const savedHistory = localStorage.getItem("elora-progress-history");
+    if (!storageLoaded) return;
 
-  if (savedHistory) {
-    try {
-      setProgressHistory(JSON.parse(savedHistory));
-    } catch {
-      localStorage.removeItem("elora-progress-history");
-    }
-  }
+    localStorage.setItem(
+      "elora-daily-planner",
+      JSON.stringify(dailyTasks)
+    );
+  }, [dailyTasks, storageLoaded]);
 
-  setHistoryLoaded(true);
-}, []);
-
+  // Save progress history
   useEffect(() => {
-    if (storageLoaded) {
-      localStorage.setItem("elora-tasks", JSON.stringify(tasks));
-    }
-  }, [tasks, storageLoaded]);
+    if (!historyLoaded) return;
 
-  useEffect(() => {
-  if (historyLoaded) {
     localStorage.setItem(
       "elora-progress-history",
       JSON.stringify(progressHistory)
     );
-  }
-}, [progressHistory, historyLoaded]);
+  }, [progressHistory, historyLoaded]);
 
-  const completed = tasks.filter((task) => task.done).length;
-  const progress = tasks.length ? (completed / tasks.length) * 100 : 0;
-
+  // Growth streak calculation
   const calculateStreak = () => {
-  let streak = 0;
-  const today = new Date();
-  const dateToCheck = new Date(today);
+    let streak = 0;
+    const dateToCheck = new Date();
 
-  const todayKey = today.toLocaleDateString("en-CA");
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayKey = yesterday.toLocaleDateString("en-CA");
+    const todayData = progressHistory[todayKey];
 
-  // If today has no completed tasks yet, begin checking from yesterday.
-  if (
-    !progressHistory[todayKey] ||
-    progressHistory[todayKey].completed === 0
-  ) {
-    dateToCheck.setDate(dateToCheck.getDate() - 1);
-  }
-
-  while (true) {
-    const dateKey = dateToCheck.toLocaleDateString("en-CA");
-    const dayData = progressHistory[dateKey];
-
-    if (!dayData || dayData.completed === 0) {
-      break;
+    if (!todayData || todayData.completed === 0) {
+      dateToCheck.setDate(dateToCheck.getDate() - 1);
     }
 
-    streak++;
-    dateToCheck.setDate(dateToCheck.getDate() - 1);
-  }
+    while (true) {
+      const dateKey = getDateKey(dateToCheck);
+      const dayData = progressHistory[dateKey];
 
-  return streak;
-};
+      if (!dayData || dayData.completed === 0) {
+        break;
+      }
 
-const streak = calculateStreak();
+      streak++;
+      dateToCheck.setDate(dateToCheck.getDate() - 1);
+    }
 
-const weeklyData = Array.from({ length: 7 }, (_, index) => {
-  const date = new Date();
-  date.setDate(date.getDate() - (6 - index));
-
-  const dateKey = date.toLocaleDateString("en-CA");
-  const dayData = progressHistory[dateKey];
-
-  return {
-    dateKey,
-    day: date.toLocaleDateString("en-US", { weekday: "short" }),
-    date: date.getDate(),
-    completed: dayData?.completed ?? 0,
-    total: dayData?.total ?? 0,
-    isToday: index === 6,
+    return streak;
   };
-});
 
-const activeDays = weeklyData.filter((day) => day.completed > 0).length;
-const weeklyConsistency = Math.round((activeDays / 7) * 100);
+  const streak = calculateStreak();
 
+  // Weekly activity
+  const weeklyData = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - index));
+
+    const dateKey = getDateKey(date);
+    const dayData = progressHistory[dateKey];
+
+    return {
+      dateKey,
+      day: date.toLocaleDateString("en-US", { weekday: "short" }),
+      date: date.getDate(),
+      completed: dayData?.completed ?? 0,
+      total: dayData?.total ?? 0,
+      isToday: index === 6,
+    };
+  });
+
+  const activeDays = weeklyData.filter((day) => day.completed > 0).length;
+  const weeklyConsistency = Math.round((activeDays / 7) * 100);
+
+  // Update today's progress history
   useEffect(() => {
-  if (!storageLoaded || !historyLoaded) return;
+    if (!storageLoaded || !historyLoaded) return;
 
-  const today = new Date().toLocaleDateString("en-CA");
+    setProgressHistory((prev) => ({
+      ...prev,
+      [todayKey]: {
+        completed,
+        total: tasks.length,
+      },
+    }));
+  }, [tasks, completed, storageLoaded, historyLoaded, todayKey]);
 
-  setProgressHistory((prev) => ({
-    ...prev,
-    [today]: {
-      completed,
-      total: tasks.length,
-    },
-  }));
-}, [tasks, completed, storageLoaded, historyLoaded]);
-
+  // Toggle shared task
   const toggleTask = (id: number) => {
-    setTasks((prev) =>
-      prev.map((task) =>
+    setDailyTasks((prev) => ({
+      ...prev,
+      [todayKey]: (prev[todayKey] ?? []).map((task) =>
         task.id === id ? { ...task, done: !task.done } : task
-      )
-    );
+      ),
+    }));
   };
 
+  // Delete shared task
   const deleteTask = (id: number) => {
-    setTasks((prev) => prev.filter((task) => task.id !== id));
+    setDailyTasks((prev) => ({
+      ...prev,
+      [todayKey]: (prev[todayKey] ?? []).filter(
+        (task) => task.id !== id
+      ),
+    }));
   };
 
   const addTask = () => {
     setShowTaskInput(true);
   };
 
+  // Add task directly to today's shared planner
   const saveTask = () => {
     if (!newTaskName.trim()) return;
 
-    setTasks((prev) => [
+    setDailyTasks((prev) => ({
       ...prev,
-      {
-        id: Date.now(),
-        title: newTaskName.trim(),
-        time: "Anytime",
-        done: false,
-      },
-    ]);
+      [todayKey]: [
+        ...(prev[todayKey] ?? []),
+        {
+          id: Date.now(),
+          title: newTaskName.trim(),
+          time: "Anytime",
+          done: false,
+        },
+      ],
+    }));
 
     setNewTaskName("");
     setShowTaskInput(false);
@@ -243,29 +283,29 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
             const Icon = item.icon;
 
             return item.name === "My Day" ? (
-  <Link
-    key={item.name}
-    href="/my-day"
-    onClick={() => setMenuOpen(false)}
-    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
-  >
-    <Icon size={18} strokeWidth={1.7} />
-    {item.name}
-  </Link>
-) : (
-  <button
-    key={item.name}
-    onClick={() => setMenuOpen(false)}
-    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
-      index === 0
-        ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
-        : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
-    }`}
-  >
-    <Icon size={18} strokeWidth={1.7} />
-    {item.name}
-  </button>
-);
+              <Link
+                key={item.name}
+                href="/my-day"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
+              >
+                <Icon size={18} strokeWidth={1.7} />
+                {item.name}
+              </Link>
+            ) : (
+              <button
+                key={item.name}
+                onClick={() => setMenuOpen(false)}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
+                  index === 0
+                    ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
+                    : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
+                }`}
+              >
+                <Icon size={18} strokeWidth={1.7} />
+                {item.name}
+              </button>
+            );
           })}
         </nav>
 
@@ -300,7 +340,11 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
           <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <p className="text-xs tracking-wide text-[#92958d]">
-                MONDAY, NOVEMBER 30
+                {new Date().toLocaleDateString("en-US", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                }).toUpperCase()}
               </p>
 
               <h2 className="mt-2 font-display text-3xl sm:text-4xl">
@@ -341,12 +385,12 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
               </p>
 
               <Link
-  href="/my-day"
-  className="mt-7 flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[#65765b] transition hover:bg-[#f2f1eb]"
->
-  <Plus size={17} />
-  Plan your day
-</Link>
+                href="/my-day"
+                className="mt-7 flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-medium text-[#65765b] transition hover:bg-[#f2f1eb]"
+              >
+                <Plus size={17} />
+                Plan your day
+              </Link>
             </div>
 
             <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border border-white/10 sm:h-80 sm:w-80" />
@@ -356,7 +400,6 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
 
           {/* Overview Cards */}
           <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
-
             {/* Daily Progress */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-white p-6">
               <div className="flex items-center justify-between">
@@ -392,27 +435,27 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
             </div>
 
             {/* Growth Streak */}
-<div className="rounded-[24px] border border-[#e9e8e1] bg-[#f1e8e4] p-6">
-  <div className="flex items-center justify-between">
-    <p className="text-sm font-medium">Growth streak</p>
-    <Leaf size={19} className="text-[#65765b]" />
-  </div>
+            <div className="rounded-[24px] border border-[#e9e8e1] bg-[#f1e8e4] p-6">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Growth streak</p>
+                <Leaf size={19} className="text-[#65765b]" />
+              </div>
 
-  <div className="mt-6 flex items-end gap-3">
-    <p className="font-display text-4xl">{streak}</p>
-    <p className="mb-1 text-sm text-[#92958d]">
-      {streak === 1 ? "day in a row" : "days in a row"}
-    </p>
-  </div>
+              <div className="mt-6 flex items-end gap-3">
+                <p className="font-display text-4xl">{streak}</p>
+                <p className="mb-1 text-sm text-[#92958d]">
+                  {streak === 1 ? "day in a row" : "days in a row"}
+                </p>
+              </div>
 
-  <p className="mt-3 text-xs leading-5 text-[#777a72]">
-    {streak === 0
-      ? "Begin today. Every small step matters."
-      : streak === 1
-      ? "You've started. Keep nurturing the habit."
-      : "Consistency is quietly shaping your growth."}
-  </p>
-</div>
+              <p className="mt-3 text-xs leading-5 text-[#777a72]">
+                {streak === 0
+                  ? "Begin today. Every small step matters."
+                  : streak === 1
+                  ? "You've started. Keep nurturing the habit."
+                  : "Consistency is quietly shaping your growth."}
+              </p>
+            </div>
 
             {/* Mindful Reminder */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-[#eeece4] p-6">
@@ -448,69 +491,70 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
           </section>
 
           {/* Weekly Activity */}
-<section className="rounded-3xl border border-[#e9e8e1] bg-white p-6 shadow-sm">
-  <div className="mb-6 flex items-center justify-between">
-    <div>
-      <h2 className="text-lg font-semibold text-[#282b27]">
-        Weekly Activity
-      </h2>
-      <p className="mt-1 text-sm text-[#92958d]">
-        Small steps, consistent growth.
-      </p>
-    </div>
+          <section className="rounded-3xl border border-[#e9e8e1] bg-white p-6 shadow-sm">
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-[#282b27]">
+                  Weekly Activity
+                </h2>
+                <p className="mt-1 text-sm text-[#92958d]">
+                  Small steps, consistent growth.
+                </p>
+              </div>
 
-    <div className="rounded-2xl bg-[#e6ebe2] px-4 py-3 text-right">
-      <p className="text-xl font-semibold text-[#65765b]">
-        {weeklyConsistency}%
-      </p>
-      <p className="text-xs text-[#65765b]">Consistency</p>
-    </div>
-  </div>
+              <div className="rounded-2xl bg-[#e6ebe2] px-4 py-3 text-right">
+                <p className="text-xl font-semibold text-[#65765b]">
+                  {weeklyConsistency}%
+                </p>
+                <p className="text-xs text-[#65765b]">Consistency</p>
+              </div>
+            </div>
 
-  <div className="grid grid-cols-7 gap-3">
-    {weeklyData.map((day, index) => {
-      const height =
-        day.total > 0
-          ? Math.max((day.completed / day.total) * 100, 8)
-          : 0;
+            <div className="grid grid-cols-7 gap-3">
+              {weeklyData.map((day) => {
+                const height =
+                  day.total > 0
+                    ? Math.max((day.completed / day.total) * 100, 8)
+                    : 0;
 
-      return (
-        <div key={day.dateKey} className="flex flex-col items-center">
-          <div className="flex h-36 w-full items-end justify-center rounded-2xl bg-[#f7f6f2] p-2">
-            <div
-              className="w-full rounded-xl bg-[#8c9b82] transition-all duration-500"
-              style={{
-                height: `${height}%`,
-                opacity: day.completed > 0 ? 1 : 0.25,
-              }}
-            />
-          </div>
+                return (
+                  <div
+                    key={day.dateKey}
+                    className="flex flex-col items-center"
+                  >
+                    <div className="flex h-36 w-full items-end justify-center rounded-2xl bg-[#f7f6f2] p-2">
+                      <div
+                        className="w-full rounded-xl bg-[#8c9b82] transition-all duration-500"
+                        style={{
+                          height: `${height}%`,
+                          opacity: day.completed > 0 ? 1 : 0.25,
+                        }}
+                      />
+                    </div>
 
-          <p
-            className={`mt-3 text-xs ${
-              day.isToday
-                ? "font-semibold text-[#65765b]"
-                : "text-[#92958d]"
-            }`}
-          >
-            {day.day}
-          </p>
+                    <p
+                      className={`mt-3 text-xs ${
+                        day.isToday
+                          ? "font-semibold text-[#65765b]"
+                          : "text-[#92958d]"
+                      }`}
+                    >
+                      {day.day}
+                    </p>
 
-          <p className="mt-1 text-sm font-medium text-[#282b27]">
-            {day.completed}
-          </p>
-        </div>
-      );
-    })}
-  </div>
+                    <p className="mt-1 text-sm font-medium text-[#282b27]">
+                      {day.completed}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
 
-  <div className="mt-5 flex items-center gap-2 text-sm text-[#92958d]">
-    <Leaf size={16} className="text-[#8c9b82]" />
-    <p>
-      {activeDays} of 7 days active this week
-    </p>
-  </div>
-</section>
+            <div className="mt-5 flex items-center gap-2 text-sm text-[#92958d]">
+              <Leaf size={16} className="text-[#8c9b82]" />
+              <p>{activeDays} of 7 days active this week</p>
+            </div>
+          </section>
 
           {/* Tasks and Quick Access */}
           <section className="mt-10 grid grid-cols-1 gap-6 xl:grid-cols-[1.5fr_1fr]">
@@ -596,6 +640,7 @@ const weeklyConsistency = Math.round((activeDays / 7) * 100);
                       onChange={(e) => setNewTaskName(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") saveTask();
+
                         if (e.key === "Escape") {
                           setShowTaskInput(false);
                           setNewTaskName("");
