@@ -283,6 +283,7 @@ export default function Home() {
               Mind: "/mind",
               Academics: "/academics",
               "Digital Balance": "/screen-time",
+              Career: "/career",
             };
 
             if (destinations[item.name]) {
@@ -741,7 +742,7 @@ export default function Home() {
                     desc: "Build towards your future",
                     icon: BriefcaseBusiness,
                     color: "#f1ece3",
-                    link: "#",
+                    link: "/career",
                   },
                   {
                     name: "Digital balance",
