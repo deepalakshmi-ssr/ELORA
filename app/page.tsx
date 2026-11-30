@@ -19,6 +19,7 @@ import {
   Menu,
   X,
   Trash2,
+  Flame,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -26,6 +27,7 @@ import { useEffect, useState } from "react";
 const navigation = [
   { name: "Your Space", icon: LayoutDashboard },
   { name: "My Day", icon: CalendarDays },
+  { name: "Habits", icon: Flame },
   { name: "Body", icon: Heart },
   { name: "Mind", icon: Brain },
   { name: "Library", icon: BookOpen },
@@ -273,16 +275,26 @@ export default function Home() {
           {navigation.map((item, index) => {
             const Icon = item.icon;
 
-            if (item.name === "My Day" || item.name === "Mind") {
-              const destination =
-                item.name === "My Day" ? "/my-day" : "/mind";
+            const destinations: Record<string, string> = {
+              "Your Space": "/",
+              "My Day": "/my-day",
+              Habits: "/habits",
+              Mind: "/mind",
+            };
+
+            if (destinations[item.name]) {
+              const destination = destinations[item.name];
 
               return (
                 <Link
                   key={item.name}
                   href={destination}
                   onClick={() => setMenuOpen(false)}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
+                    item.name === "Your Space"
+                      ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
+                      : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
+                  }`}
                 >
                   <Icon size={18} strokeWidth={1.7} />
                   {item.name}
@@ -294,11 +306,7 @@ export default function Home() {
               <button
                 key={item.name}
                 onClick={() => setMenuOpen(false)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] transition ${
-                  index === 0
-                    ? "bg-[#e6ebe2] font-semibold text-[#65765b]"
-                    : "text-[#777a72] hover:bg-[#efeee8] hover:text-[#282b27]"
-                }`}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
               >
                 <Icon size={18} strokeWidth={1.7} />
                 {item.name}
@@ -696,6 +704,13 @@ export default function Home() {
                     icon: Brain,
                     color: "#eeece4",
                     link: "/mind",
+                  },
+                  {
+                    name: "Habit tracker",
+                    desc: "Build routines that last",
+                    icon: Flame,
+                    color: "#e6ebe2",
+                    link: "/habits",
                   },
                   {
                     name: "Physical wellness",
