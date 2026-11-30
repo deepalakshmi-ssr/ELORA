@@ -83,7 +83,6 @@ export default function Home() {
       }
     }
 
-    // Migrate legacy dashboard tasks into today's planner
     if (!loadedTasks[todayKey]) {
       const legacyTasks = localStorage.getItem("elora-tasks");
 
@@ -114,7 +113,6 @@ export default function Home() {
     setHistoryLoaded(true);
   }, []);
 
-  // Save shared daily planner tasks
   useEffect(() => {
     if (!storageLoaded) return;
 
@@ -124,7 +122,6 @@ export default function Home() {
     );
   }, [dailyTasks, storageLoaded]);
 
-  // Save progress history
   useEffect(() => {
     if (!historyLoaded) return;
 
@@ -134,7 +131,6 @@ export default function Home() {
     );
   }, [progressHistory, historyLoaded]);
 
-  // Growth streak calculation
   const calculateStreak = () => {
     let streak = 0;
     const dateToCheck = new Date();
@@ -162,7 +158,6 @@ export default function Home() {
 
   const streak = calculateStreak();
 
-  // Weekly activity
   const weeklyData = Array.from({ length: 7 }, (_, index) => {
     const date = new Date();
     date.setDate(date.getDate() - (6 - index));
@@ -183,7 +178,6 @@ export default function Home() {
   const activeDays = weeklyData.filter((day) => day.completed > 0).length;
   const weeklyConsistency = Math.round((activeDays / 7) * 100);
 
-  // Update today's progress history
   useEffect(() => {
     if (!storageLoaded || !historyLoaded) return;
 
@@ -196,7 +190,6 @@ export default function Home() {
     }));
   }, [tasks, completed, storageLoaded, historyLoaded, todayKey]);
 
-  // Toggle shared task
   const toggleTask = (id: number) => {
     setDailyTasks((prev) => ({
       ...prev,
@@ -206,7 +199,6 @@ export default function Home() {
     }));
   };
 
-  // Delete shared task
   const deleteTask = (id: number) => {
     setDailyTasks((prev) => ({
       ...prev,
@@ -220,7 +212,6 @@ export default function Home() {
     setShowTaskInput(true);
   };
 
-  // Add task directly to today's shared planner
   const saveTask = () => {
     if (!newTaskName.trim()) return;
 
@@ -282,17 +273,24 @@ export default function Home() {
           {navigation.map((item, index) => {
             const Icon = item.icon;
 
-            return item.name === "My Day" ? (
-              <Link
-                key={item.name}
-                href="/my-day"
-                onClick={() => setMenuOpen(false)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
-              >
-                <Icon size={18} strokeWidth={1.7} />
-                {item.name}
-              </Link>
-            ) : (
+            if (item.name === "My Day" || item.name === "Mind") {
+              const destination =
+                item.name === "My Day" ? "/my-day" : "/mind";
+
+              return (
+                <Link
+                  key={item.name}
+                  href={destination}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[13px] text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
+                >
+                  <Icon size={18} strokeWidth={1.7} />
+                  {item.name}
+                </Link>
+              );
+            }
+
+            return (
               <button
                 key={item.name}
                 onClick={() => setMenuOpen(false)}
@@ -340,11 +338,13 @@ export default function Home() {
           <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <p className="text-xs tracking-wide text-[#92958d]">
-                {new Date().toLocaleDateString("en-US", {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                }).toUpperCase()}
+                {new Date()
+                  .toLocaleDateString("en-US", {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                  })
+                  .toUpperCase()}
               </p>
 
               <h2 className="mt-2 font-display text-3xl sm:text-4xl">
@@ -400,7 +400,6 @@ export default function Home() {
 
           {/* Overview Cards */}
           <section className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
-            {/* Daily Progress */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-white p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium">Today's progress</p>
@@ -434,7 +433,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Growth Streak */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-[#f1e8e4] p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium">Growth streak</p>
@@ -457,7 +455,6 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Mindful Reminder */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-[#eeece4] p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium">A thought to keep</p>
@@ -473,7 +470,6 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Daily Intention */}
             <div className="rounded-[24px] border border-[#e9e8e1] bg-[#e6ebe2] p-6">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium">Today's intention</p>
@@ -491,7 +487,7 @@ export default function Home() {
           </section>
 
           {/* Weekly Activity */}
-          <section className="rounded-3xl border border-[#e9e8e1] bg-white p-6 shadow-sm">
+          <section className="mt-8 rounded-3xl border border-[#e9e8e1] bg-white p-6 shadow-sm">
             <div className="mb-6 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-semibold text-[#282b27]">
@@ -558,7 +554,6 @@ export default function Home() {
 
           {/* Tasks and Quick Access */}
           <section className="mt-10 grid grid-cols-1 gap-6 xl:grid-cols-[1.5fr_1fr]">
-            {/* Tasks */}
             <div className="rounded-[28px] border border-[#e9e8e1] bg-white p-6 sm:p-8">
               <div className="flex items-center justify-between">
                 <div>
@@ -700,42 +695,49 @@ export default function Home() {
                     desc: "Make room for yourself",
                     icon: Brain,
                     color: "#eeece4",
+                    link: "/mind",
                   },
                   {
                     name: "Physical wellness",
                     desc: "Care for your body",
                     icon: Heart,
                     color: "#f1e8e4",
+                    link: "#",
                   },
                   {
                     name: "Reading",
                     desc: "Grow through knowledge",
                     icon: BookOpen,
                     color: "#e6ebe2",
+                    link: "#",
                   },
                   {
                     name: "Academics",
                     desc: "Make learning intentional",
                     icon: GraduationCap,
                     color: "#e9e8f0",
+                    link: "#",
                   },
                   {
                     name: "Career",
                     desc: "Build towards your future",
                     icon: BriefcaseBusiness,
                     color: "#f1ece3",
+                    link: "#",
                   },
                   {
                     name: "Digital balance",
                     desc: "Be present with your time",
                     icon: Smartphone,
                     color: "#e4eceb",
+                    link: "#",
                   },
                 ].map((item) => {
                   const Icon = item.icon;
 
                   return (
-                    <div
+                    <Link
+                      href={item.link}
                       key={item.name}
                       className="flex items-center gap-4 rounded-2xl border border-[#f0efe9] p-4 transition hover:bg-[#fafaf7]"
                     >
@@ -752,7 +754,7 @@ export default function Home() {
                           {item.desc}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
