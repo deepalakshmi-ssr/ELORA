@@ -281,6 +281,7 @@ export default function Home() {
               Habits: "/habits",
               Body: "/body",
               Mind: "/mind",
+              "Digital Balance": "/screen-time",
             };
 
             if (destinations[item.name]) {
@@ -746,7 +747,7 @@ export default function Home() {
                     desc: "Be present with your time",
                     icon: Smartphone,
                     color: "#e4eceb",
-                    link: "#",
+                    link: "/screen-time",
                   },
                 ].map((item) => {
                   const Icon = item.icon;
