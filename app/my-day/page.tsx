@@ -29,6 +29,9 @@ export default function MyDayPage() {
   const [newTime, setNewTime] = useState("");
   const [storageLoaded, setStorageLoaded] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
+  const [notificationPermission, setNotificationPermission] = useState<
+  NotificationPermission | "unsupported"
+>("default");
 
   const getDateKey = (date: Date) => {
     const year = date.getFullYear();
@@ -40,6 +43,57 @@ export default function MyDayPage() {
 
   const selectedDateKey = getDateKey(selectedDate);
   const tasks = dailyTasks[selectedDateKey] ?? [];
+  useEffect(() => {
+  if ("Notification" in window) {
+    setNotificationPermission(Notification.permission);
+  } else {
+    setNotificationPermission("unsupported");
+  }
+}, []);
+
+const enableNotifications = async () => {
+  if (!("Notification" in window)) {
+    setNotificationPermission("unsupported");
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+  setNotificationPermission(permission);
+};
+
+useEffect(() => {
+  if (notificationPermission !== "granted") return;
+
+  const checkReminders = () => {
+    const now = new Date();
+    const todayKey = getDateKey(now);
+
+    if (selectedDateKey !== todayKey) return;
+
+    const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+    tasks.forEach((task) => {
+      if (task.done || task.time === "Anytime") return;
+      if (task.time !== currentTime) return;
+
+      const reminderKey = `elora-reminded-${todayKey}-${task.id}`;
+
+      if (localStorage.getItem(reminderKey)) return;
+
+      new Notification("ELORA · Task Reminder", {
+        body: task.title,
+      });
+
+      localStorage.setItem(reminderKey, "true");
+    });
+  };
+
+  checkReminders();
+
+  const interval = setInterval(checkReminders, 15000);
+
+  return () => clearInterval(interval);
+}, [tasks, selectedDateKey, notificationPermission]);
 
   // Load cloud data first, migrate local data if cloud is empty
   useEffect(() => {
@@ -195,19 +249,51 @@ export default function MyDayPage() {
     <main className="min-h-screen bg-[#f7f6f2] px-5 py-8 text-[#282b27] sm:px-10">
       <div className="mx-auto max-w-4xl">
         {/* Header */}
-        <div className="mb-10">
-          <p className="text-xs tracking-[3px] text-[#92958d]">
-            ELORA · YOUR DAILY SPACE
-          </p>
+        {/* Header */}
+<div className="mb-10">
+  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p className="text-xs tracking-[3px] text-[#92958d]">
+        ELORA · YOUR DAILY SPACE
+      </p>
 
-          <h1 className="mt-3 font-display text-4xl sm:text-5xl">
-            My Day
-          </h1>
+      <h1 className="mt-3 font-display text-4xl sm:text-5xl">
+        My Day
+      </h1>
 
-          <p className="mt-3 text-sm text-[#777a72]">
-            Give your day a little direction.
-          </p>
-        </div>
+      <p className="mt-3 text-sm text-[#777a72]">
+        Give your day a little direction.
+      </p>
+    </div>
+
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={enableNotifications}
+        disabled={
+          notificationPermission === "granted" ||
+          notificationPermission === "unsupported"
+        }
+        className="rounded-xl bg-[#65765b] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#536449] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {notificationPermission === "granted"
+          ? "Notifications enabled"
+          : notificationPermission === "unsupported"
+          ? "Notifications unavailable"
+          : notificationPermission === "denied"
+          ? "Notifications blocked"
+          : "Enable notifications"}
+      </button>
+
+      <p className="text-xs text-[#92958d]">
+        {notificationPermission === "granted"
+          ? "ELORA can send browser notifications."
+          : notificationPermission === "denied"
+          ? "Allow notifications in your browser settings."
+          : "Enable reminders for your daily tasks."}
+      </p>
+    </div>
+  </div>
+</div>
 
         {/* Date Navigation */}
         <section className="rounded-[28px] border border-[#e9e8e1] bg-white p-6 sm:p-8">
