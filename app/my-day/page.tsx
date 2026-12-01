@@ -11,6 +11,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type PlannerTask = {
   id: number;
@@ -27,6 +28,7 @@ export default function MyDayPage() {
   const [newTask, setNewTask] = useState("");
   const [newTime, setNewTime] = useState("");
   const [storageLoaded, setStorageLoaded] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
 
   const getDateKey = (date: Date) => {
     const year = date.getFullYear();
@@ -39,20 +41,68 @@ export default function MyDayPage() {
   const selectedDateKey = getDateKey(selectedDate);
   const tasks = dailyTasks[selectedDateKey] ?? [];
 
+  // Load cloud data first, migrate local data if cloud is empty
   useEffect(() => {
-    const savedTasks = localStorage.getItem("elora-daily-planner");
+    let cancelled = false;
 
-    if (savedTasks) {
+    async function loadTasks() {
       try {
-        setDailyTasks(JSON.parse(savedTasks));
-      } catch {
-        localStorage.removeItem("elora-daily-planner");
+        const cloudTasks = await getEloraData<DailyTasks | null>(
+          "my-day",
+          null
+        );
+
+        if (cancelled) return;
+
+        if (cloudTasks !== null) {
+          setDailyTasks(cloudTasks);
+        } else {
+          const savedTasks = localStorage.getItem(
+            "elora-daily-planner"
+          );
+
+          let localTasks: DailyTasks = {};
+
+          if (savedTasks) {
+            try {
+              localTasks = JSON.parse(savedTasks);
+            } catch {
+              localTasks = {};
+            }
+          }
+
+          setDailyTasks(localTasks);
+
+          // Import existing local planner into the cloud
+          if (Object.keys(localTasks).length > 0) {
+            await saveEloraData("my-day", localTasks);
+          }
+        }
+
+        if (!cancelled) {
+          setSyncMessage("");
+          setStorageLoaded(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSyncMessage(
+            error instanceof Error
+              ? error.message
+              : "Unable to load planner data."
+          );
+          setStorageLoaded(true);
+        }
       }
     }
 
-    setStorageLoaded(true);
+    loadTasks();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  // Keep local backup and cloud synchronized
   useEffect(() => {
     if (!storageLoaded) return;
 
@@ -60,6 +110,21 @@ export default function MyDayPage() {
       "elora-daily-planner",
       JSON.stringify(dailyTasks)
     );
+
+    async function syncTasks() {
+      try {
+        await saveEloraData("my-day", dailyTasks);
+        setSyncMessage("");
+      } catch (error) {
+        setSyncMessage(
+          error instanceof Error
+            ? error.message
+            : "Cloud synchronization failed."
+        );
+      }
+    }
+
+    syncTasks();
   }, [dailyTasks, storageLoaded]);
 
   const updateTasks = (updatedTasks: PlannerTask[]) => {
@@ -113,6 +178,19 @@ export default function MyDayPage() {
 
   const completed = tasks.filter((task) => task.done).length;
 
+  if (!storageLoaded) {
+    return (
+      <main className="min-h-screen bg-[#f7f6f2] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-10 h-10 border-2 border-[#65765b] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-[#777a72]">
+            Loading your planner...
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#f7f6f2] px-5 py-8 text-[#282b27] sm:px-10">
       <div className="mx-auto max-w-4xl">
@@ -143,7 +221,10 @@ export default function MyDayPage() {
             </button>
 
             <div className="text-center">
-              <CalendarDays size={22} className="mx-auto text-[#8c9b82]" />
+              <CalendarDays
+                size={22}
+                className="mx-auto text-[#8c9b82]"
+              />
 
               <h2 className="mt-3 text-lg font-medium">
                 {formattedDate}
@@ -196,7 +277,9 @@ export default function MyDayPage() {
               className="h-full rounded-full bg-white transition-all duration-500"
               style={{
                 width: `${
-                  tasks.length ? (completed / tasks.length) * 100 : 0
+                  tasks.length
+                    ? (completed / tasks.length) * 100
+                    : 0
                 }%`,
               }}
             />
@@ -264,9 +347,15 @@ export default function MyDayPage() {
                     aria-label="Toggle task completion"
                   >
                     {task.done ? (
-                      <Check size={21} className="text-[#65765b]" />
+                      <Check
+                        size={21}
+                        className="text-[#65765b]"
+                      />
                     ) : (
-                      <Circle size={21} className="text-[#c5c7be]" />
+                      <Circle
+                        size={21}
+                        className="text-[#c5c7be]"
+                      />
                     )}
                   </button>
 
@@ -323,6 +412,22 @@ export default function MyDayPage() {
             )}
           </div>
         </section>
+
+        {/* Sync Status */}
+        {syncMessage && (
+          <div className="mt-4 rounded-2xl border border-[#e5c9a8] bg-[#fff8ee] p-4 text-sm text-[#895f32]">
+            Cloud sync issue: {syncMessage}
+          </div>
+        )}
+
+        {!syncMessage && (
+          <p className="mt-4 text-center text-xs text-[#92958d]">
+            <span className="inline-flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-[#65765b]" />
+              Your planner is synced with the cloud.
+            </span>
+          </p>
+        )}
 
         {/* Footer */}
         <footer className="mt-10 py-6 text-center">

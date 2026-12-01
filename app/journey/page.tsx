@@ -12,6 +12,7 @@ import {
   Heart,
 } from "lucide-react";
 import Link from "next/link";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type Milestone = {
   id: number;
@@ -30,6 +31,8 @@ const categories = [
   "Other",
 ];
 
+const STORAGE_KEY = "elora-journey";
+
 export default function JourneyPage() {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [title, setTitle] = useState("");
@@ -39,15 +42,57 @@ export default function JourneyPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("elora-journey");
-    if (saved) setMilestones(JSON.parse(saved));
-    setLoaded(true);
+    async function loadJourney() {
+      try {
+        const cloudData = await getEloraData<Milestone[] | null>(
+          "journey",
+          null
+        );
+
+        if (cloudData !== null) {
+          setMilestones(cloudData);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudData));
+        } else {
+          const localData = localStorage.getItem(STORAGE_KEY);
+          const parsedData: Milestone[] = localData
+            ? JSON.parse(localData)
+            : [];
+
+          setMilestones(parsedData);
+
+          if (parsedData.length > 0) {
+            await saveEloraData("journey", parsedData);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load journey data:", error);
+
+        const localData = localStorage.getItem(STORAGE_KEY);
+        if (localData) {
+          setMilestones(JSON.parse(localData));
+        }
+      } finally {
+        setLoaded(true);
+      }
+    }
+
+    loadJourney();
   }, []);
 
   useEffect(() => {
-    if (loaded) {
-      localStorage.setItem("elora-journey", JSON.stringify(milestones));
+    if (!loaded) return;
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(milestones));
+
+    async function saveToCloud() {
+      try {
+        await saveEloraData("journey", milestones);
+      } catch (error) {
+        console.error("Failed to sync journey data:", error);
+      }
     }
+
+    saveToCloud();
   }, [milestones, loaded]);
 
   function addMilestone() {

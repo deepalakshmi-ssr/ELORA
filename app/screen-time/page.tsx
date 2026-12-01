@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type AppUsage = {
   id: number;
@@ -24,49 +26,126 @@ type ScreenData = {
   apps: AppUsage[];
 };
 
+type ScreenHistory = Record<string, ScreenData>;
+
 const STORAGE_KEY = "elora-screen-time";
+const MODULE = "screen-time";
 
 export default function ScreenTimePage() {
   const [limit, setLimit] = useState(180);
   const [apps, setApps] = useState<AppUsage[]>([]);
+  const [history, setHistory] = useState<ScreenHistory>({});
   const [appName, setAppName] = useState("");
   const [minutes, setMinutes] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("Loading...");
 
   const today = new Date().toISOString().split("T")[0];
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    let cancelled = false;
 
-    if (saved) {
-      const parsed = JSON.parse(saved) as Record<string, ScreenData>;
-      const todayData = parsed[today];
+    async function loadData() {
+      try {
+        setSyncStatus("Loading cloud data...");
 
-      if (todayData) {
-        setLimit(todayData.limit);
-        setApps(todayData.apps);
+        const cloudData = await getEloraData<ScreenHistory | null>(
+          MODULE,
+          null
+        );
+
+        if (cancelled) return;
+
+        let dataToLoad: ScreenHistory;
+
+        if (cloudData) {
+          dataToLoad = cloudData;
+        } else {
+          const localData = localStorage.getItem(STORAGE_KEY);
+
+          if (localData) {
+            try {
+              dataToLoad = JSON.parse(localData) as ScreenHistory;
+            } catch {
+              dataToLoad = {};
+            }
+          } else {
+            dataToLoad = {};
+          }
+
+          await saveEloraData(MODULE, dataToLoad);
+        }
+
+        if (cancelled) return;
+
+        setHistory(dataToLoad);
+
+        const todayData = dataToLoad[today];
+
+        if (todayData) {
+          setLimit(todayData.limit);
+          setApps(todayData.apps || []);
+        } else {
+          setLimit(180);
+          setApps([]);
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToLoad));
+
+        setSyncStatus("Synced");
+        setLoaded(true);
+      } catch (error) {
+        console.error("Screen-time cloud loading error:", error);
+
+        if (!cancelled) {
+          setSyncStatus("Sync error");
+          setLoaded(true);
+        }
       }
     }
 
-    setLoaded(true);
+    loadData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [today]);
 
   useEffect(() => {
     if (!loaded) return;
 
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const allData: Record<string, ScreenData> = saved
-      ? JSON.parse(saved)
-      : {};
+    const updatedHistory: ScreenHistory = {
+      ...history,
+      [today]: { limit, apps },
+    };
 
-    allData[today] = { limit, apps };
+    setHistory(updatedHistory);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory));
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+    const syncToCloud = async () => {
+      try {
+        await saveEloraData(MODULE, updatedHistory);
+        setSyncStatus("Synced");
+      } catch (error) {
+        console.error("Screen-time cloud syncing error:", error);
+        setSyncStatus("Sync error");
+      }
+    };
+
+    syncToCloud();
   }, [limit, apps, loaded, today]);
 
-  const totalMinutes = apps.reduce((sum, item) => sum + item.minutes, 0);
+  const totalMinutes = apps.reduce(
+    (sum, item) => sum + item.minutes,
+    0
+  );
+
   const remaining = Math.max(limit - totalMinutes, 0);
-  const progress = limit > 0 ? Math.min((totalMinutes / limit) * 100, 100) : 100;
+
+  const progress =
+    limit > 0
+      ? Math.min((totalMinutes / limit) * 100, 100)
+      : 100;
 
   const formatTime = (value: number) => {
     const hours = Math.floor(value / 60);
@@ -74,6 +153,7 @@ export default function ScreenTimePage() {
 
     if (hours === 0) return `${mins} min`;
     if (mins === 0) return `${hours} hr`;
+
     return `${hours} hr ${mins} min`;
   };
 
@@ -120,6 +200,10 @@ export default function ScreenTimePage() {
           <p className="mt-2 max-w-xl text-sm leading-6 text-[#7a877b]">
             Build a healthier relationship with technology. Track your screen
             time, stay mindful and reclaim your time.
+          </p>
+
+          <p className="mt-3 text-xs text-[#8b9b87]">
+            Cloud status: {syncStatus}
           </p>
         </div>
 
@@ -173,11 +257,14 @@ export default function ScreenTimePage() {
         <div className="mb-8 rounded-3xl border border-[#e8e8df] bg-white p-6 md:p-8">
           <div className="mb-6 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-semibold">Daily screen-time goal</h2>
+              <h2 className="text-lg font-semibold">
+                Daily screen-time goal
+              </h2>
               <p className="mt-1 text-sm text-[#899589]">
                 Adjust how much screen time you allow yourself.
               </p>
             </div>
+
             <Target size={22} className="text-[#819581]" />
           </div>
 
@@ -221,7 +308,9 @@ export default function ScreenTimePage() {
           <div className="h-3 overflow-hidden rounded-full bg-[#edf0e9]">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
-                totalMinutes > limit ? "bg-[#c98277]" : "bg-[#9caf98]"
+                totalMinutes > limit
+                  ? "bg-[#c98277]"
+                  : "bg-[#9caf98]"
               }`}
               style={{ width: `${progress}%` }}
             />
@@ -270,10 +359,15 @@ export default function ScreenTimePage() {
 
           {apps.length === 0 ? (
             <div className="rounded-2xl bg-[#fafaf7] py-12 text-center">
-              <Smartphone size={30} className="mx-auto mb-3 text-[#a0ad9e]" />
+              <Smartphone
+                size={30}
+                className="mx-auto mb-3 text-[#a0ad9e]"
+              />
+
               <p className="text-sm font-medium text-[#647465]">
                 No app usage recorded yet
               </p>
+
               <p className="mt-2 text-xs text-[#9aa49a]">
                 Start tracking your digital habits today.
               </p>
@@ -287,11 +381,15 @@ export default function ScreenTimePage() {
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6ebe2]">
-                      <Smartphone size={19} className="text-[#758976]" />
+                      <Smartphone
+                        size={19}
+                        className="text-[#758976]"
+                      />
                     </div>
 
                     <div className="min-w-0">
                       <p className="truncate font-medium">{item.app}</p>
+
                       <p className="mt-1 text-xs text-[#899589]">
                         {formatTime(item.minutes)}
                       </p>
@@ -318,7 +416,10 @@ export default function ScreenTimePage() {
             </div>
 
             <div>
-              <h2 className="font-semibold">Your digital wellbeing matters</h2>
+              <h2 className="font-semibold">
+                Your digital wellbeing matters
+              </h2>
+
               <p className="mt-2 text-sm leading-6 text-[#748275]">
                 Technology should support your life, not control it. Use this
                 tracker to become more conscious of your habits, make space for

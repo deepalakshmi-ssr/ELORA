@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,6 +17,7 @@ import {
   Wind,
   Trash2,
 } from "lucide-react";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type JournalEntry = {
   id: number;
@@ -32,32 +34,85 @@ const moods = [
   { name: "Stressed", icon: Frown },
 ];
 
+const STORAGE_KEY = "elora-mind-journal";
+
 export default function MindPage() {
   const [selectedMood, setSelectedMood] = useState("");
   const [journalText, setJournalText] = useState("");
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("Loading...");
 
   const today = new Date().toISOString().split("T")[0];
 
   useEffect(() => {
-    const saved = localStorage.getItem("elora-mind-journal");
-
-    if (saved) {
+    async function loadEntries() {
       try {
-        setEntries(JSON.parse(saved));
-      } catch {
-        localStorage.removeItem("elora-mind-journal");
+        const cloudEntries = await getEloraData<JournalEntry[] | null>(
+          "mind",
+          null
+        );
+
+        if (cloudEntries !== null) {
+          setEntries(cloudEntries);
+        } else {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          let localEntries: JournalEntry[] = [];
+
+          if (saved) {
+            try {
+              localEntries = JSON.parse(saved);
+            } catch {
+              localStorage.removeItem(STORAGE_KEY);
+            }
+          }
+
+          setEntries(localEntries);
+
+          if (localEntries.length > 0) {
+            await saveEloraData("mind", localEntries);
+          }
+        }
+
+        setSyncStatus("Synced with cloud");
+      } catch (error) {
+        console.error("Mind cloud loading error:", error);
+
+        const saved = localStorage.getItem(STORAGE_KEY);
+
+        if (saved) {
+          try {
+            setEntries(JSON.parse(saved));
+          } catch {
+            localStorage.removeItem(STORAGE_KEY);
+          }
+        }
+
+        setSyncStatus("Offline - local backup");
+      } finally {
+        setLoaded(true);
       }
     }
 
-    setLoaded(true);
+    loadEntries();
   }, []);
 
   useEffect(() => {
     if (!loaded) return;
 
-    localStorage.setItem("elora-mind-journal", JSON.stringify(entries));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+
+    async function syncEntries() {
+      try {
+        await saveEloraData("mind", entries);
+        setSyncStatus("Synced with cloud");
+      } catch (error) {
+        console.error("Mind cloud sync error:", error);
+        setSyncStatus("Offline - local backup");
+      }
+    }
+
+    syncEntries();
   }, [entries, loaded]);
 
   const todayEntry = entries.find((entry) => entry.date === today);
@@ -286,15 +341,14 @@ export default function MindPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="text-xs tracking-wide text-[#92958d]">
-                        {new Date(entry.date + "T12:00:00").toLocaleDateString(
-                          "en-US",
-                          {
-                            weekday: "long",
-                            month: "long",
-                            day: "numeric",
-                            year: "numeric",
-                          }
-                        )}
+                        {new Date(
+                          entry.date + "T12:00:00"
+                        ).toLocaleDateString("en-US", {
+                          weekday: "long",
+                          month: "long",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
                       </p>
 
                       <p className="mt-3 text-sm font-medium text-[#65765b]">
@@ -326,6 +380,10 @@ export default function MindPage() {
 
           <p className="mt-2 text-xs text-[#92958d]">
             Be gentle with yourself.
+          </p>
+
+          <p className="mt-3 text-[10px] text-[#a3a59d]">
+            {syncStatus}
           </p>
         </footer>
       </div>

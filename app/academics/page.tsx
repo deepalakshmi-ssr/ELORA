@@ -15,6 +15,7 @@ import {
   Trophy,
 } from "lucide-react";
 import Link from "next/link";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type Subject = {
   id: number;
@@ -43,6 +44,13 @@ type Exam = {
   date: string;
 };
 
+type AcademicData = {
+  subjects: Subject[];
+  assignments: Assignment[];
+  sessions: StudySession[];
+  exams: Exam[];
+};
+
 const STORAGE_KEY = "elora-academics";
 
 const colors = [
@@ -54,12 +62,20 @@ const colors = [
   "bg-teal-100 text-teal-700",
 ];
 
+const emptyData: AcademicData = {
+  subjects: [],
+  assignments: [],
+  sessions: [],
+  exams: [],
+};
+
 export default function AcademicsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("Loading academics...");
 
   const [subjectInput, setSubjectInput] = useState("");
   const [assignmentInput, setAssignmentInput] = useState("");
@@ -75,30 +91,112 @@ export default function AcademicsPage() {
   const today = new Date().toISOString().split("T")[0];
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+    async function loadAcademics() {
+      try {
+        const cloudData = await getEloraData<AcademicData | null>(
+          "academics",
+          null
+        );
 
-      if (saved) {
-        const data = JSON.parse(saved);
-        setSubjects(data.subjects || []);
-        setAssignments(data.assignments || []);
-        setSessions(data.sessions || []);
-        setExams(data.exams || []);
+        if (cloudData !== null) {
+          const normalizedData: AcademicData = {
+            subjects: cloudData.subjects || [],
+            assignments: cloudData.assignments || [],
+            sessions: cloudData.sessions || [],
+            exams: cloudData.exams || [],
+          };
+
+          setSubjects(normalizedData.subjects);
+          setAssignments(normalizedData.assignments);
+          setSessions(normalizedData.sessions);
+          setExams(normalizedData.exams);
+
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(normalizedData)
+          );
+
+          setSyncStatus("Synced with cloud");
+        } else {
+          const localData = localStorage.getItem(STORAGE_KEY);
+
+          if (localData) {
+            const parsedData = JSON.parse(localData);
+
+            const migratedData: AcademicData = {
+              subjects: parsedData.subjects || [],
+              assignments: parsedData.assignments || [],
+              sessions: parsedData.sessions || [],
+              exams: parsedData.exams || [],
+            };
+
+            setSubjects(migratedData.subjects);
+            setAssignments(migratedData.assignments);
+            setSessions(migratedData.sessions);
+            setExams(migratedData.exams);
+
+            await saveEloraData("academics", migratedData);
+            setSyncStatus("Local data migrated to cloud");
+          } else {
+            setSubjects(emptyData.subjects);
+            setAssignments(emptyData.assignments);
+            setSessions(emptyData.sessions);
+            setExams(emptyData.exams);
+
+            await saveEloraData("academics", emptyData);
+            localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify(emptyData)
+            );
+
+            setSyncStatus("Academics synced with cloud");
+          }
+        }
+      } catch (error) {
+        console.error("Academics loading error:", error);
+
+        const localData = localStorage.getItem(STORAGE_KEY);
+
+        if (localData) {
+          const parsedData = JSON.parse(localData);
+          setSubjects(parsedData.subjects || []);
+          setAssignments(parsedData.assignments || []);
+          setSessions(parsedData.sessions || []);
+          setExams(parsedData.exams || []);
+        }
+
+        setSyncStatus("Offline - using local data");
+      } finally {
+        setLoaded(true);
       }
-    } catch (error) {
-      console.error("Failed to load academics data", error);
     }
 
-    setLoaded(true);
+    loadAcademics();
   }, []);
 
   useEffect(() => {
     if (!loaded) return;
 
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ subjects, assignments, sessions, exams })
-    );
+    const data: AcademicData = {
+      subjects,
+      assignments,
+      sessions,
+      exams,
+    };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+    async function syncAcademics() {
+      try {
+        await saveEloraData("academics", data);
+        setSyncStatus("Synced with cloud");
+      } catch (error) {
+        console.error("Academics sync error:", error);
+        setSyncStatus("Offline - changes saved locally");
+      }
+    }
+
+    syncAcademics();
   }, [subjects, assignments, sessions, exams, loaded]);
 
   const addSubject = () => {
@@ -250,6 +348,9 @@ export default function AcademicsPage() {
               </h1>
               <p className="mt-1 text-sm text-[#858b7d]">
                 Make learning a part of your everyday growth.
+              </p>
+              <p className="mt-1 text-xs text-[#858b7d]">
+                {syncStatus}
               </p>
             </div>
           </div>

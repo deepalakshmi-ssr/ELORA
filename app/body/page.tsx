@@ -1,9 +1,9 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import {
   Activity,
-  ArrowUpRight,
   Droplets,
   Moon,
   Plus,
@@ -15,6 +15,7 @@ import {
   Target,
   Trash2,
 } from "lucide-react";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type BodyData = {
   water: number;
@@ -29,6 +30,11 @@ type Workout = {
   duration: number;
 };
 
+type StoredBodyData = {
+  date: string;
+  data: BodyData;
+};
+
 const STORAGE_KEY = "elora-body-data";
 
 const defaultData: BodyData = {
@@ -41,40 +47,91 @@ const defaultData: BodyData = {
 export default function BodyPage() {
   const [data, setData] = useState<BodyData>(defaultData);
   const [loaded, setLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("Loading...");
   const [workoutName, setWorkoutName] = useState("");
   const [workoutDuration, setWorkoutDuration] = useState("");
   const [showWorkoutForm, setShowWorkoutForm] = useState(false);
 
+  const today = new Date().toDateString();
+
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (saved) {
+    async function loadBodyData() {
       try {
-        const parsed = JSON.parse(saved);
-        const today = new Date().toDateString();
+        const cloudData = await getEloraData<StoredBodyData | null>(
+          "body",
+          null
+        );
 
-        if (parsed.date === today) {
-          setData(parsed.data);
+        if (cloudData && cloudData.date === today) {
+          setData(cloudData.data);
+        } else if (!cloudData) {
+          const saved = localStorage.getItem(STORAGE_KEY);
+
+          if (saved) {
+            try {
+              const parsed: StoredBodyData = JSON.parse(saved);
+
+              if (parsed.date === today) {
+                setData(parsed.data);
+                await saveEloraData("body", parsed);
+              }
+            } catch {
+              localStorage.removeItem(STORAGE_KEY);
+            }
+          }
+        } else {
+          setData(defaultData);
         }
-      } catch {
-        setData(defaultData);
+
+        setSyncStatus("Synced with cloud");
+      } catch (error) {
+        console.error("Body cloud loading error:", error);
+
+        const saved = localStorage.getItem(STORAGE_KEY);
+
+        if (saved) {
+          try {
+            const parsed: StoredBodyData = JSON.parse(saved);
+
+            if (parsed.date === today) {
+              setData(parsed.data);
+            }
+          } catch {
+            localStorage.removeItem(STORAGE_KEY);
+          }
+        }
+
+        setSyncStatus("Offline - local backup");
+      } finally {
+        setLoaded(true);
       }
     }
 
-    setLoaded(true);
-  }, []);
+    loadBodyData();
+  }, [today]);
 
   useEffect(() => {
     if (!loaded) return;
 
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        date: new Date().toDateString(),
-        data,
-      })
-    );
-  }, [data, loaded]);
+    const storedData: StoredBodyData = {
+      date: today,
+      data,
+    };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(storedData));
+
+    async function syncBodyData() {
+      try {
+        await saveEloraData("body", storedData);
+        setSyncStatus("Synced with cloud");
+      } catch (error) {
+        console.error("Body cloud sync error:", error);
+        setSyncStatus("Offline - local backup");
+      }
+    }
+
+    syncBodyData();
+  }, [data, loaded, today]);
 
   const updateData = (key: keyof BodyData, value: number) => {
     setData((prev) => ({
@@ -86,10 +143,14 @@ export default function BodyPage() {
   const addWorkout = () => {
     if (!workoutName.trim() || !workoutDuration) return;
 
+    const duration = Number(workoutDuration);
+
+    if (!Number.isFinite(duration) || duration <= 0) return;
+
     const workout: Workout = {
       id: Date.now(),
       name: workoutName.trim(),
-      duration: Number(workoutDuration),
+      duration,
     };
 
     setData((prev) => ({
@@ -422,7 +483,7 @@ export default function BodyPage() {
                 >
                   <div className="flex items-center gap-4">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e8ede2]">
-                      <Dumbbell size={20} className="text-[#829478]" />
+                      <Dumbbell size={20} className="text-[#829478}" />
                     </div>
                     <div>
                       <p className="font-medium">{workout.name}</p>
@@ -457,6 +518,10 @@ export default function BodyPage() {
               </p>
             </div>
           </div>
+        </div>
+
+        <div className="mt-6 text-center text-xs text-[#8b9485]">
+          {syncStatus}
         </div>
       </div>
     </div>

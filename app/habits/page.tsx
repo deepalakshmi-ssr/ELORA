@@ -9,6 +9,7 @@ import {
   Leaf,
   CalendarDays,
 } from "lucide-react";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 type Habit = {
   id: number;
@@ -23,19 +24,88 @@ export default function HabitsPage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [newHabit, setNewHabit] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
 
   const today = new Date().toISOString().split("T")[0];
 
+  // Load cloud data and migrate local habits if cloud is empty
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) setHabits(JSON.parse(saved));
-    setLoaded(true);
+    let cancelled = false;
+
+    async function loadHabits() {
+      try {
+        const cloudHabits = await getEloraData<Habit[] | null>(
+          "habits",
+          null
+        );
+
+        if (cancelled) return;
+
+        if (cloudHabits !== null) {
+          setHabits(cloudHabits);
+        } else {
+          let localHabits: Habit[] = [];
+
+          const saved = localStorage.getItem(STORAGE_KEY);
+
+          if (saved) {
+            try {
+              localHabits = JSON.parse(saved);
+            } catch {
+              localHabits = [];
+            }
+          }
+
+          setHabits(localHabits);
+
+          if (localHabits.length > 0) {
+            await saveEloraData("habits", localHabits);
+          }
+        }
+
+        if (!cancelled) {
+          setSyncMessage("");
+          setLoaded(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSyncMessage(
+            error instanceof Error
+              ? error.message
+              : "Unable to load habits."
+          );
+          setLoaded(true);
+        }
+      }
+    }
+
+    loadHabits();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  // Local backup and cloud synchronization
   useEffect(() => {
-    if (loaded) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+    if (!loaded) return;
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(habits));
+
+    async function syncHabits() {
+      try {
+        await saveEloraData("habits", habits);
+        setSyncMessage("");
+      } catch (error) {
+        setSyncMessage(
+          error instanceof Error
+            ? error.message
+            : "Cloud synchronization failed."
+        );
+      }
     }
+
+    syncHabits();
   }, [habits, loaded]);
 
   const addHabit = () => {
@@ -104,19 +174,37 @@ export default function HabitsPage() {
 
   const getWeekDays = () => {
     const days = [];
+
     for (let i = 6; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
+
       days.push({
         date: date.toISOString().split("T")[0],
-        label: date.toLocaleDateString("en-US", { weekday: "short" }),
+        label: date.toLocaleDateString("en-US", {
+          weekday: "short",
+        }),
         number: date.getDate(),
       });
     }
+
     return days;
   };
 
   const weekDays = getWeekDays();
+
+  if (!loaded) {
+    return (
+      <div className="min-h-screen bg-[#f7f6f2] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-10 h-10 border-2 border-[#65765b] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-[#777b72]">
+            Loading your habits...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f6f2] px-6 py-10 md:px-12">
@@ -133,12 +221,16 @@ export default function HabitsPage() {
           </p>
         </div>
 
+        {/* Progress Cards */}
         <div className="mb-8 grid gap-6 md:grid-cols-3">
           <div className="rounded-3xl border border-[#e7e5dd] bg-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm text-[#777b72]">Today's progress</span>
+              <span className="text-sm text-[#777b72]">
+                Today's progress
+              </span>
               <Leaf size={19} className="text-[#65765b]" />
             </div>
+
             <div className="mb-3 flex items-end gap-2">
               <span className="text-4xl font-semibold text-[#282b27]">
                 {completedToday}
@@ -147,6 +239,7 @@ export default function HabitsPage() {
                 / {habits.length} habits
               </span>
             </div>
+
             <div className="h-2 overflow-hidden rounded-full bg-[#eeeee8]">
               <div
                 className="h-full rounded-full bg-[#65765b] transition-all"
@@ -157,12 +250,16 @@ export default function HabitsPage() {
 
           <div className="rounded-3xl border border-[#e7e5dd] bg-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm text-[#777b72]">Active habits</span>
+              <span className="text-sm text-[#777b72]">
+                Active habits
+              </span>
               <CalendarDays size={19} className="text-[#65765b]" />
             </div>
+
             <p className="text-4xl font-semibold text-[#282b27]">
               {habits.length}
             </p>
+
             <p className="mt-2 text-sm text-[#777b72]">
               Routines you're working on
             </p>
@@ -170,18 +267,23 @@ export default function HabitsPage() {
 
           <div className="rounded-3xl border border-[#e7e5dd] bg-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm text-[#777b72]">Today's wins</span>
+              <span className="text-sm text-[#777b72]">
+                Today's wins
+              </span>
               <Flame size={19} className="text-[#65765b]" />
             </div>
+
             <p className="text-4xl font-semibold text-[#282b27]">
               {completedToday}
             </p>
+
             <p className="mt-2 text-sm text-[#777b72]">
               Habits completed today
             </p>
           </div>
         </div>
 
+        {/* Create Habit */}
         <div className="mb-8 rounded-3xl border border-[#e7e5dd] bg-white p-7">
           <h2 className="mb-5 text-lg font-semibold text-[#282b27]">
             Create a new habit
@@ -207,6 +309,7 @@ export default function HabitsPage() {
           </div>
         </div>
 
+        {/* Weekly Rhythm */}
         <div className="mb-8 rounded-3xl border border-[#e7e5dd] bg-white p-7">
           <h2 className="mb-6 text-lg font-semibold text-[#282b27]">
             Your weekly rhythm
@@ -215,7 +318,10 @@ export default function HabitsPage() {
           <div className="grid grid-cols-7 gap-3">
             {weekDays.map((day) => (
               <div key={day.date} className="text-center">
-                <p className="mb-2 text-xs text-[#777b72]">{day.label}</p>
+                <p className="mb-2 text-xs text-[#777b72]">
+                  {day.label}
+                </p>
+
                 <div
                   className={`mx-auto flex h-11 w-11 items-center justify-center rounded-2xl text-sm font-medium ${
                     day.date === today
@@ -230,6 +336,7 @@ export default function HabitsPage() {
           </div>
         </div>
 
+        {/* Routines */}
         <div className="rounded-3xl border border-[#e7e5dd] bg-white p-7">
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-[#282b27]">
@@ -242,10 +349,15 @@ export default function HabitsPage() {
 
           {habits.length === 0 ? (
             <div className="rounded-2xl bg-[#fafaf7] px-6 py-12 text-center">
-              <Leaf className="mx-auto mb-4 text-[#65765b]" size={30} />
+              <Leaf
+                className="mx-auto mb-4 text-[#65765b]"
+                size={30}
+              />
+
               <p className="font-medium text-[#282b27]">
                 Your habit journey starts here.
               </p>
+
               <p className="mt-2 text-sm text-[#777b72]">
                 Add your first habit and make today count.
               </p>
@@ -293,6 +405,7 @@ export default function HabitsPage() {
                             <Flame size={14} className="text-[#65765b]" />
                             {streak} day streak
                           </span>
+
                           <span>
                             {habit.completions.length} total completions
                           </span>
@@ -313,13 +426,31 @@ export default function HabitsPage() {
           )}
         </div>
 
+        {/* Reminder */}
         <div className="mt-8 rounded-3xl bg-[#e9ede4] p-7">
-          <p className="text-sm font-medium text-[#65765b]">A gentle reminder</p>
+          <p className="text-sm font-medium text-[#65765b]">
+            A gentle reminder
+          </p>
+
           <p className="mt-3 text-lg leading-relaxed text-[#3d4738]">
-            You don't need to be perfect. You just need to keep returning to the
-            things that matter. Every small action counts.
+            You don't need to be perfect. You just need to keep returning
+            to the things that matter. Every small action counts.
           </p>
         </div>
+
+        {/* Sync Status */}
+        {syncMessage ? (
+          <div className="mt-4 rounded-2xl border border-[#e5c9a8] bg-[#fff8ee] p-4 text-sm text-[#895f32]">
+            Cloud sync issue: {syncMessage}
+          </div>
+        ) : (
+          <p className="mt-4 text-center text-xs text-[#92958d]">
+            <span className="inline-flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-[#65765b]" />
+              Your habits are synced with the cloud.
+            </span>
+          </p>
+        )}
       </div>
     </div>
   );
