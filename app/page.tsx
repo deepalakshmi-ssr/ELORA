@@ -281,6 +281,7 @@ export default function Home() {
               Habits: "/habits",
               Body: "/body",
               Mind: "/mind",
+              Library: "/library",
               Academics: "/academics",
               "Digital Balance": "/screen-time",
               Career: "/career",
@@ -728,7 +729,7 @@ export default function Home() {
                     desc: "Grow through knowledge",
                     icon: BookOpen,
                     color: "#e6ebe2",
-                    link: "#",
+                    link: "/library",
                   },
                   {
                     name: "Academics",
