@@ -284,6 +284,7 @@ export default function Home() {
               Library: "/library",
               Academics: "/academics",
               "Digital Balance": "/screen-time",
+              "My Journey": "/journey",
               Career: "/career",
             };
 
@@ -752,6 +753,13 @@ export default function Home() {
                     color: "#e4eceb",
                     link: "/screen-time",
                   },
+                  {
+                    name: "My Journey",
+                    desc: "Reflect on how far you've come",
+                    icon: ChartNoAxesCombined,
+                    color: "#e6ebe2",
+                    link: "/journey",
+                 },
                 ].map((item) => {
                   const Icon = item.icon;
 
