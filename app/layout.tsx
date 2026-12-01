@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import AuthLayoutGuard from "@/components/AuthLayoutGuard";
 
 export const metadata: Metadata = {
   title: "ELORA — A space to become",
@@ -14,7 +15,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AuthLayoutGuard>{children}</AuthLayoutGuard>
+      </body>
     </html>
   );
 }
