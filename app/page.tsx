@@ -49,6 +49,7 @@ type PlannerTask = {
 };
 
 type DailyTasks = Record<string, PlannerTask[]>;
+const EMPTY_TASKS: PlannerTask[] = [];
 
 export default function Home() {
   const [dailyTasks, setDailyTasks] = useState<DailyTasks>({});
@@ -72,7 +73,7 @@ export default function Home() {
   };
 
   const todayKey = getDateKey(new Date());
-  const tasks = dailyTasks[todayKey] ?? [];
+  const tasks = dailyTasks[todayKey] ?? EMPTY_TASKS;
   const completed = tasks.filter((task) => task.done).length;
   const progress = tasks.length ? (completed / tasks.length) * 100 : 0;
 
@@ -385,10 +386,14 @@ export default function Home() {
           </nav>
 
           <div className="mt-6 border-t border-[#e9e8e1] pt-5">
-            <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-[#777a72] transition hover:bg-[#efeee8]">
-              <Settings size={18} strokeWidth={1.7} />
-              Settings
-            </button>
+            <Link
+  href="/settings"
+  onClick={() => setMenuOpen(false)}
+  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-[#777a72] transition hover:bg-[#efeee8] hover:text-[#282b27]"
+>
+  <Settings size={18} strokeWidth={1.7} />
+  Settings
+</Link>
 
             <button
               onClick={signOut}
