@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -27,6 +26,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import AuthGuard from "@/components/AuthGuard";
 import { signOut } from "@/lib/auth";
+import { getEloraData, saveEloraData } from "@/lib/elora-data";
 
 const navigation = [
   { name: "Your Space", icon: LayoutDashboard },
@@ -77,63 +77,121 @@ export default function Home() {
   const progress = tasks.length ? (completed / tasks.length) * 100 : 0;
 
   useEffect(() => {
-    const savedPlanner = localStorage.getItem("elora-daily-planner");
+    let cancelled = false;
 
-    let loadedTasks: DailyTasks = {};
-
-    if (savedPlanner) {
+    async function loadPlanner() {
       try {
-        loadedTasks = JSON.parse(savedPlanner);
-      } catch {
-        localStorage.removeItem("elora-daily-planner");
-      }
-    }
+        const cloudTasks = await getEloraData<DailyTasks>("dashboard-planner", {});
+        if (Object.keys(cloudTasks).length > 0) {
+          if (!cancelled) setDailyTasks(cloudTasks);
+          localStorage.setItem("elora-daily-planner", JSON.stringify(cloudTasks));
+        } else {
+          const savedPlanner = localStorage.getItem("elora-daily-planner");
+          let loadedTasks: DailyTasks = {};
 
-    if (!loadedTasks[todayKey]) {
-      const legacyTasks = localStorage.getItem("elora-tasks");
+          if (savedPlanner) {
+            try {
+              loadedTasks = JSON.parse(savedPlanner);
+            } catch {
+              localStorage.removeItem("elora-daily-planner");
+            }
+          }
 
-      if (legacyTasks) {
-        try {
-          loadedTasks[todayKey] = JSON.parse(legacyTasks);
-        } catch {
-          localStorage.removeItem("elora-tasks");
+          if (!loadedTasks[todayKey]) {
+            const legacyTasks = localStorage.getItem("elora-tasks");
+            if (legacyTasks) {
+              try {
+                loadedTasks[todayKey] = JSON.parse(legacyTasks);
+              } catch {
+                localStorage.removeItem("elora-tasks");
+              }
+            }
+          }
+
+          if (!cancelled) setDailyTasks(loadedTasks);
+          await saveEloraData("dashboard-planner", loadedTasks);
         }
+      } catch (error) {
+        console.error("Could not load dashboard planner from cloud:", error);
+        const savedPlanner = localStorage.getItem("elora-daily-planner");
+        let loadedTasks: DailyTasks = {};
+        if (savedPlanner) {
+          try { loadedTasks = JSON.parse(savedPlanner); } catch {
+            localStorage.removeItem("elora-daily-planner");
+          }
+        }
+        if (!loadedTasks[todayKey]) {
+          const legacyTasks = localStorage.getItem("elora-tasks");
+          if (legacyTasks) {
+            try { loadedTasks[todayKey] = JSON.parse(legacyTasks); } catch {
+              localStorage.removeItem("elora-tasks");
+            }
+          }
+        }
+        if (!cancelled) setDailyTasks(loadedTasks);
+      } finally {
+        if (!cancelled) setStorageLoaded(true);
       }
     }
 
-    setDailyTasks(loadedTasks);
-    setStorageLoaded(true);
+    loadPlanner();
+    return () => { cancelled = true; };
   }, [todayKey]);
 
   useEffect(() => {
-    const savedHistory = localStorage.getItem("elora-progress-history");
+    let cancelled = false;
 
-    if (savedHistory) {
+    async function loadHistory() {
       try {
-        setProgressHistory(JSON.parse(savedHistory));
-      } catch {
-        localStorage.removeItem("elora-progress-history");
+        const cloudHistory = await getEloraData<Record<string, { completed: number; total: number }>>(
+          "dashboard-history", {}
+        );
+        if (Object.keys(cloudHistory).length > 0) {
+          if (!cancelled) setProgressHistory(cloudHistory);
+          localStorage.setItem("elora-progress-history", JSON.stringify(cloudHistory));
+        } else {
+          const savedHistory = localStorage.getItem("elora-progress-history");
+          let loadedHistory: Record<string, { completed: number; total: number }> = {};
+          if (savedHistory) {
+            try { loadedHistory = JSON.parse(savedHistory); } catch {
+              localStorage.removeItem("elora-progress-history");
+            }
+          }
+          if (!cancelled) setProgressHistory(loadedHistory);
+          await saveEloraData("dashboard-history", loadedHistory);
+        }
+      } catch (error) {
+        console.error("Could not load dashboard history from cloud:", error);
+        const savedHistory = localStorage.getItem("elora-progress-history");
+        let loadedHistory: Record<string, { completed: number; total: number }> = {};
+        if (savedHistory) {
+          try { loadedHistory = JSON.parse(savedHistory); } catch {
+            localStorage.removeItem("elora-progress-history");
+          }
+        }
+        if (!cancelled) setProgressHistory(loadedHistory);
+      } finally {
+        if (!cancelled) setHistoryLoaded(true);
       }
     }
 
-    setHistoryLoaded(true);
+    loadHistory();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     if (!storageLoaded) return;
-
-    localStorage.setItem(
-      "elora-daily-planner",
-      JSON.stringify(dailyTasks)
+    localStorage.setItem("elora-daily-planner", JSON.stringify(dailyTasks));
+    saveEloraData("dashboard-planner", dailyTasks).catch((error) =>
+      console.error("Could not sync dashboard planner:", error)
     );
   }, [dailyTasks, storageLoaded]);
 
   useEffect(() => {
     if (!historyLoaded) return;
-
-    localStorage.setItem(
-      "elora-progress-history",
-      JSON.stringify(progressHistory)
+    localStorage.setItem("elora-progress-history", JSON.stringify(progressHistory));
+    saveEloraData("dashboard-history", progressHistory).catch((error) =>
+      console.error("Could not sync dashboard history:", error)
     );
   }, [progressHistory, historyLoaded]);
 
